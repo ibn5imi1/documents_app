@@ -28,6 +28,8 @@
 @import "./styles/pages/journal-report.css";
 @import "./styles/pages/general-journal.css";
 @import "./styles/pages/general-ledger.css";
+@import "./styles/pages/receipt.css";
+@import "./styles/pages/receipt-report.css";
 
 /* ===== الطباعة (آخر شيء) ===== */
 @import "./styles/shared/print.css";

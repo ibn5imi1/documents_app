@@ -76,34 +76,66 @@
   line-height: 1.6;
 }
 
+/* =====================================================
+   أسفل جدول الأستاذ: المجموع والأرصدة الثلاثة
+   ===================================================== */
 .ledger-table tfoot td {
   font-weight: 700;
   background: #eaf0f7;
 }
 
-/* ملخص الأرصدة */
-.ledger-summary {
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 18px;
-  margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* عنوان كل صف يبدأ ملاصقاً للرقم (بدل الابتعاد إلى أقصى اليسار) */
+.ledger-table tfoot .t-label {
+  text-align: right;
+  padding-inline: 16px;
 }
 
-.ledger-summary .sum-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ledger-summary .sum-row.total {
+/* صف المجموع */
+.ledger-table tfoot .row-total td {
   border-top: 2px solid var(--primary);
-  padding-top: 10px;
-  font-size: 17px;
-  font-weight: 700;
+}
+
+/* قيمة الرصيد */
+.ledger-table tfoot .balance-value {
+  direction: ltr;
+  text-align: center;
+  font-size: 16px;
+}
+
+/* رصيد الحركة السنوية: أزرق */
+.ledger-table tfoot .row-movement td {
+  background: #eaf3ff;
+}
+.ledger-table tfoot .row-movement .balance-value {
+  color: #0b5ed7;
+}
+.ledger-table tfoot .row-movement .balance-label {
+  color: #0b4aa8;
+}
+
+/* الرصيد الافتتاحي: برتقالي */
+.ledger-table tfoot .row-opening td {
+  background: #fff4e0;
+}
+.ledger-table tfoot .row-opening .balance-value {
+  color: #b45f06;
+}
+.ledger-table tfoot .row-opening .balance-label {
+  color: #8a4a05;
+}
+
+/* الرصيد النهائي: أخضر، أكبر، وخط فاصل أغمق */
+.ledger-table tfoot .row-final td {
+  background: #dff3e6;
+  border-top: 2px solid #146c43;
+}
+.ledger-table tfoot .row-final .balance-value {
+  color: #146c43;
+  font-size: 19px;
+}
+.ledger-table tfoot .row-final .balance-label {
+  color: #0f5132;
+  font-size: 16px;
 }
 
 /* ===== كشف جميع الحسابات: جدول منفصل لكل حساب ===== */

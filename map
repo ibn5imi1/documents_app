@@ -26,6 +26,8 @@ src/
         ├── journal.css
         ├── journal-report.css
         ├── general-journal.css
+        ├── receipt.css
+        ├── receipt-report.css
         └── general-ledger.css
 ├── core/
 │   ├── state.js             ← العملات والمستخدم الحالي

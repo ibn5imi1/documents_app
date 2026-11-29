@@ -1,0 +1,126 @@
+/* ===== مستند قبض ===== */
+
+/* طريقة القبض: نقد / صك */
+.method-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 10px 0;
+}
+
+.method-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+/* جدول بنود الوصل */
+.rcpt-table th.c-amount,
+.rcpt-table td.c-amount {
+  width: 190px;
+  text-align: right;
+}
+
+.rcpt-table th.c-acc,
+.rcpt-table td.c-acc {
+  width: 170px;
+  text-align: right;
+}
+
+.rcpt-table th.c-name,
+.rcpt-table td.c-name {
+  width: 320px;
+  text-align: right;
+}
+
+.rcpt-table th.c-details,
+.rcpt-table td.c-details {
+  width: auto;
+  text-align: right;
+}
+
+.rcpt-table th.c-del,
+.rcpt-table td.c-del {
+  width: 80px;
+  text-align: center;
+}
+
+.rcpt-table th,
+.rcpt-table td {
+  padding: 6px 8px;
+}
+
+.rcpt-table input {
+  padding: 8px 10px;
+}
+
+.rcpt-table input.amount {
+  direction: ltr;
+  text-align: right;
+}
+
+/* نوع الحساب بجانب اسمه: نقد / صك */
+.acc-kind {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #dce8f5;
+  color: var(--primary);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.acc-kind.bad {
+  background: #fbe9e7;
+  color: var(--danger);
+}
+
+/* سطر لا يطابق طريقة القبض */
+.rcpt-table tr.mismatch td {
+  background: #fdf1ef;
+}
+
+.method-note {
+  color: var(--danger);
+  font-weight: 600;
+  min-height: 20px;
+  margin: 8px 0;
+}
+
+/* المجموع في آخر الجدول */
+.rcpt-table tfoot td {
+  background: #eaf0f7;
+  font-weight: 700;
+}
+
+.rcpt-table tfoot small {
+  display: block;
+  font-size: 12px;
+  color: #6b7785;
+  font-weight: 600;
+}
+
+.rcpt-table .t-total {
+  display: block;
+  font-size: 18px;
+  direction: ltr;
+  text-align: right;
+}
+
+/* نص الوصل: استلمت المبلغ أعلاه ... من السيد ... */
+.receipt-text {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin: 14px 0;
+  line-height: 2.1;
+  font-size: 16px;
+}
+
+.receipt-text strong {
+  color: var(--primary);
+}

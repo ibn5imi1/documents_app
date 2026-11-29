@@ -1,0 +1,118 @@
+/* ===== كشف وصل قبض ===== */
+
+/* جدول أعرض من الشاشة بسكرول أفقي مرتب (مجموع عروض الأعمدة) */
+.rcrpt-table {
+  width: 1580px;
+}
+
+.rcrpt-table td {
+  vertical-align: top;
+}
+
+.rcrpt-table th.c-docno {
+  width: 100px;
+}
+.rcrpt-table th.c-date {
+  width: 110px;
+}
+.rcrpt-table th.c-who {
+  width: 180px;
+}
+.rcrpt-table th.c-method {
+  width: 90px;
+}
+.rcrpt-table th.c-cheque {
+  width: 110px;
+}
+.rcrpt-table th.c-cur {
+  width: 80px;
+}
+.rcrpt-table th.c-amount {
+  width: 130px;
+}
+.rcrpt-table th.c-words {
+  width: 260px;
+}
+.rcrpt-table th.c-accs {
+  width: 300px;
+}
+.rcrpt-table th.c-act {
+  width: 160px;
+}
+
+/* شارة الطريقة: نقد / صك */
+.method-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.method-badge.cash {
+  background: #e3f4ea;
+  color: #1e8449;
+}
+
+.method-badge.cheque {
+  background: #dce8f5;
+  color: var(--primary);
+}
+
+/* الحسابات: كل حساب في سطر مع مبلغه */
+.rcrpt-line {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.rcrpt-line + .rcrpt-line {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+}
+
+/* ===== ملخص المقبوضات: بطاقة لكل عملة ===== */
+.rcpt-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.sum-card {
+  min-width: 250px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--primary);
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+
+.sum-card .sc-title {
+  color: var(--primary);
+  margin-bottom: 8px;
+}
+
+.sum-card .sc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.sum-card .sc-row span {
+  color: #6b7785;
+}
+
+.sum-card .sc-main {
+  margin: 4px 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 16px;
+}
+
+.sum-card .sc-main strong {
+  color: var(--primary);
+}

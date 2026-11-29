@@ -27,7 +27,7 @@ function balanceText(signed) {
 }
 
 // رصيد بالقيمة فقط، بدون ذكر الجهة (مدين/دائن)
-const amountOnly = (signed) => fmtMilli(Math.abs(signed))
+const amountOnly = (signed) => fmtMilli(Math.abs(signed));
 
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -178,30 +178,9 @@ const BLOCK_HTML = `
         </tr>
       </thead>
       <tbody></tbody>
-      <tfoot>
-        <tr>
-          <td class="c-debit t-debit"></td>
-          <td class="c-credit t-credit"></td>
-          <td colspan="4" class="t-label">المجموع (مدين / دائن)</td>
-        </tr>
-      </tfoot>
+      <tfoot></tfoot>
     </table>
     <p class="empty hidden">لا توجد حركات على هذا الحساب في الفترة المحددة</p>
-  </div>
-
-  <div class="ledger-summary">
-    <div class="sum-row">
-      <span>رصيد الحركة السنوية من <b class="s-from"></b> لغاية <b class="s-to"></b></span>
-      <strong class="s-movement"></strong>
-    </div>
-    <div class="sum-row">
-      <span>الرصيد الافتتاحي</span>
-      <strong class="s-opening"></strong>
-    </div>
-    <div class="sum-row total">
-      <span>الرصيد النهائي</span>
-      <strong class="s-final"></strong>
-    </div>
   </div>
 `;
 
@@ -257,6 +236,72 @@ function setAllMode(on) {
   $(".account-field", el).classList.toggle("ignored", on);
 }
 
+/* ================== أسفل الجدول: المجموع والأرصدة ================== */
+// الأرصدة الثلاثة تحت الجهة الأكبر (المدين أو الدائن)، وعنوان كل رصيد ملاصق لرقمه
+function buildFooter(tfoot, block, from, to) {
+  tfoot.replaceChildren();
+
+  const makeCell = (text, className, colspan = 1) => {
+    const td = document.createElement("td");
+    td.textContent = text ?? "";
+    if (className) td.className = className;
+    if (colspan > 1) td.colSpan = colspan;
+    return td;
+  };
+
+  // صف المجموع: مدين | دائن | العنوان
+  const total = document.createElement("tr");
+  total.className = "row-total";
+  total.append(
+    makeCell(fmtMilli(block.totalDebit), "c-debit"),
+    makeCell(fmtMilli(block.totalCredit), "c-credit"),
+    makeCell("المجموع (مدين / دائن)", "t-label", 4),
+  );
+  tfoot.append(total);
+
+  // الجهة الأكبر: المدين إذا كان مجموعه أكبر أو مساوياً، وإلا الدائن
+  const bigSide = block.totalDebit >= block.totalCredit ? "debit" : "credit";
+
+  const balances = [
+    {
+      cls: "row-movement",
+      label: `رصيد الحركة السنوية من ${formatDate(from)} لغاية ${formatDate(to)}`,
+      value: amountOnly(block.movement),
+    },
+    {
+      cls: "row-opening",
+      label: "الرصيد الافتتاحي",
+      value: balanceText(block.opening),
+    },
+    {
+      cls: "row-final",
+      label: "الرصيد النهائي",
+      value: amountOnly(block.final),
+    },
+  ];
+
+  for (const item of balances) {
+    const tr = document.createElement("tr");
+    tr.className = `row-balance ${item.cls}`;
+
+    if (bigSide === "debit") {
+      // الرقم في عمود المدين، والعنوان يبدأ ملاصقاً له
+      tr.append(
+        makeCell(item.value, "c-debit balance-value"),
+        makeCell(item.label, "t-label balance-label", 5),
+      );
+    } else {
+      // الرقم في عمود الدائن، وعمود المدين فارغ، والعنوان ملاصق للرقم
+      tr.append(
+        makeCell("", "c-debit balance-gap"),
+        makeCell(item.value, "c-credit balance-value"),
+        makeCell(item.label, "t-label balance-label", 4),
+      );
+    }
+    tfoot.append(tr);
+  }
+}
+
 /* ================== الرسم ================== */
 // يبني جدول حساب واحد ويضيفه للصفحة (الصفوف على دفعات إذا كثرت)
 async function appendBlock(block, from, to, id, heavy) {
@@ -273,14 +318,8 @@ async function appendBlock(block, from, to, id, heavy) {
   $(".count", section).textContent = `عدد الحركات: ${block.rows.length}`;
   $(".empty", section).classList.toggle("hidden", block.rows.length > 0);
 
-  $(".t-debit", section).textContent = fmtMilli(block.totalDebit);
-  $(".t-credit", section).textContent = fmtMilli(block.totalCredit);
-
-  $(".s-from", section).textContent = formatDate(from);
-  $(".s-to", section).textContent = formatDate(to);
-  $('.s-movement', section).textContent = amountOnly(block.movement);
-  $(".s-opening", section).textContent = balanceText(block.opening);
-  $('.s-final', section).textContent = amountOnly(block.final);
+  // المجموع والأرصدة أسفل الجدول
+  buildFooter($("tfoot", section), block, from, to);
 
   const tbody = $("tbody", section);
   for (let start = 0; start < block.rows.length; start += ROW_CHUNK) {
