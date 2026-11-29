@@ -20,7 +20,8 @@ el.innerHTML = `
       <select class="r-key">
         <option value="number">رقم الوصل</option>
         <option value="cheque">رقم الصك</option>
-        <option value="receiver">اسم المستلم</option>
+        <option value="receiver">المستفيد</option>
+        <option value="cashier">أمين الصندوق</option>
         <option value="method">طريقة القبض</option>
       </select></label>
     <label class="field field-value"><span>القيمة</span>
@@ -52,7 +53,7 @@ el.innerHTML = `
     </div>
   </div>
   <p class="filter-hint">
-    التاريخ (من وإلى) إلزامي. عند الكشف برقم الوصل أو رقم الصك أو اسم المستلم وكتابة قيمة يتم تجاهل التاريخ.
+    التاريخ (من وإلى) إلزامي. عند الكشف برقم الوصل أو رقم الصك أو اسم المستفيد أو أمين الصندوق وكتابة قيمة يتم تجاهل التاريخ.
   </p>
   <p class="form-error error"></p>
 
@@ -68,7 +69,8 @@ el.innerHTML = `
           <th>#</th>
           <th class="c-docno">رقم الوصل</th>
           <th class="c-date">التاريخ</th>
-          <th class="c-who">اسم المستلم</th>
+          <th class="c-who">المستفيد</th>
+          <th class="c-cashier">أمين الصندوق</th>
           <th class="c-method">الطريقة</th>
           <th class="c-cheque">رقم الصك</th>
           <th class="c-cur">العملة</th>
@@ -229,10 +231,12 @@ function search() {
       (d) => d.method === wanted && d.date >= from && d.date <= to,
     );
   } else if (value) {
-    if (key === "receiver") {
-      // اسم المستلم: يكفي أن يحتوي على النص (بغض النظر عن الهمزات والتاء المربوطة)
-      const term = normalize(value);
-      docs = docs.filter((d) => normalize(d.receiverName ?? "").includes(term));
+    if (key === 'receiver' || key === 'cashier') {
+      // المستفيد أو أمين الصندوق: يكفي أن يحتوي الاسم على النص
+      // (بغض النظر عن الهمزات والتاء المربوطة)
+      const field = key === 'receiver' ? 'receiverName' : 'cashierName'
+      const term = normalize(value)
+      docs = docs.filter((d) => normalize(d[field] ?? '').includes(term))
     } else {
       // رقم الوصل أو رقم الصك: مطابقة تامة
       const field = key === "cheque" ? "chequeNumber" : "number";
@@ -319,6 +323,7 @@ function buildRow(doc, index) {
     cell(index + 1),
     cell(doc.number),
     cell(formatDate(doc.date)),
+    cell(doc.receiverName),
     cell(doc.receiverName),
     methodCell(doc.method),
     cell(doc.chequeNumber),

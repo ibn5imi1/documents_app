@@ -2,7 +2,7 @@
 
 /* جدول أعرض من الشاشة بسكرول أفقي مرتب (مجموع عروض الأعمدة) */
 .rcrpt-table {
-  width: 1580px;
+  width: 1730px;
 }
 
 .rcrpt-table td {
@@ -12,30 +12,43 @@
 .rcrpt-table th.c-docno {
   width: 100px;
 }
+
 .rcrpt-table th.c-date {
   width: 110px;
 }
+
 .rcrpt-table th.c-who {
   width: 180px;
 }
+
 .rcrpt-table th.c-method {
   width: 90px;
 }
+
 .rcrpt-table th.c-cheque {
   width: 110px;
 }
+
+.rcrpt-table th.c-cashier {
+  width: 150px;
+}
+
 .rcrpt-table th.c-cur {
   width: 80px;
 }
+
 .rcrpt-table th.c-amount {
   width: 130px;
 }
+
 .rcrpt-table th.c-words {
   width: 260px;
 }
+
 .rcrpt-table th.c-accs {
   width: 300px;
 }
+
 .rcrpt-table th.c-act {
   width: 160px;
 }
@@ -65,7 +78,7 @@
   line-height: 1.6;
 }
 
-.rcrpt-line + .rcrpt-line {
+.rcrpt-line+.rcrpt-line {
   margin-top: 5px;
   padding-top: 5px;
   border-top: 1px dashed var(--border);

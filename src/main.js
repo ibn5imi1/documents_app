@@ -2,6 +2,9 @@ import './style.css'
 import { state, DEPARTMENTS } from './core/state.js'
 import { $ } from './core/utils.js'
 import { setNavigator } from './core/nav.js'
+import './core/settings.js' // يحمّل العملات والأقسام وأنواع القيد المضافة قبل بناء الصفحات
+
+import './core/dropdown.js' // يحوّل كل القوائم المنسدلة إلى التصميم الموحد
 
 // ===== صفحات النافبار: كل صفحة في ملفها =====
 import accounts from './pages/guide/accounts.js'
@@ -14,18 +17,21 @@ import journalReport from './pages/reports/journalReport.js'
 import receiptReport from './pages/reports/receiptReport.js'
 import generalJournal from './pages/registers/generalJournal.js'
 import generalLedger from './pages/registers/generalLedger.js'
+import addCurrency from './pages/settings/currencies.js'
+import addDepartment from './pages/settings/departments.js'
+import addEntryType from './pages/settings/entryTypes.js'
 
 const PAGES = [
   accounts, costCenters,
   payment, journal, receipt,
   paymentReport, journalReport, receiptReport,
-  generalJournal,
-  generalLedger,
+  generalJournal, generalLedger,
+  addCurrency, addDepartment, addEntryType,
 ]
 
 // ===== مؤقت للتجربة، لاحقاً يُستبدل بقاعدة البيانات =====
-// name = اسم المحاسب الذي يظهر مسبقاً في مستند الصرف
-const USERS = [{ username: 'admin', password: '1234', name: '' }]
+// name = اسم المحاسب الذي يظهر مسبقاً في المستندات
+const USERS = [{ username: 'admin', password: '1234', name: 'المدير' }]
 
 const pageMap = {}
 let currentPageId = 'page-home'
@@ -63,15 +69,25 @@ document.querySelectorAll('[data-page]').forEach((item) => {
 
 /* ================== قائمة الأقسام ================== */
 const deptSelect = $('#dept-select')
-for (const [key, label] of Object.entries(DEPARTMENTS)) {
-  const option = document.createElement('option')
-  option.value = key
-  option.textContent = label
-  deptSelect.appendChild(option)
+
+// الأقسام تأتي من «إضافات ← قسم جديد» (و«الكل» أساسي)
+function fillDeptSelect() {
+  deptSelect.replaceChildren()
+  for (const [key, label] of Object.entries(DEPARTMENTS)) {
+    deptSelect.append(new Option(label, key))
+  }
+  deptSelect.value = state.dept in DEPARTMENTS ? state.dept : 'all'
 }
+fillDeptSelect()
 
 deptSelect.addEventListener('change', () => {
   state.dept = deptSelect.value
+  pageMap[currentPageId]?.render()
+})
+
+// عند إضافة قسم أو حذفه (أو أي إضافة): نحدّث القائمة والصفحة المفتوحة
+window.addEventListener('settings-changed', () => {
+  fillDeptSelect()
   pageMap[currentPageId]?.render()
 })
 

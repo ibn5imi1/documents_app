@@ -1,17 +1,26 @@
-export const DEPARTMENTS = {
-    all: 'الكل',
-    pharmacy: 'الصيدلة',
-    mechanical: 'الميكانيك',
-    anesthesia: 'التخدير',
-    xray: 'الاشعة',
-    dentalTechnology: 'صناعة الاسنان',
-    electricity: 'الكهرباء',
-}
+// الأقسام: «الكل» أساسي، وبقية الأقسام تُضاف من «إضافات ← قسم جديد»
+// (القاموس يُعدَّل في مكانه، فكل الملفات ترى آخر نسخة)
+export const DEPARTMENTS = { all: 'الكل' }
 
-// العملات: لإضافة عملة جديدة يكفي إضافتها هنا
-export const CURRENCIES = ['دينار', 'دولار']
+// العملات: «دينار» أساسية دائمة، وبقية العملات تُضاف من «إضافات ← عملة جديدة»
+export const BUILT_IN_CURRENCIES = ['دينار']
+export const DEFAULT_CURRENCY = 'دينار'
+export const CURRENCIES = [...BUILT_IN_CURRENCIES]
+
+// أنواع القيد الأساسية. القيد الافتتاحي له قواعد خاصة (المستند رقم 1)
+export const OPENING_TYPE = 'قيد افتتاحي'
+export const BUILT_IN_ENTRY_TYPES = [
+    'قيد يومية عامة',
+    OPENING_TYPE,
+    'قيد ختامي',
+    'قيد غلق المصروفات',
+    'قيد غلق إيرادات',
+    'قيد غلق النشاط التجاري',
+]
+// الأساسية + المضافة من «إضافات ← نوع قيد جديد»
+export const ENTRY_TYPES = [...BUILT_IN_ENTRY_TYPES]
 
 export const state = {
-    dept: Object.keys(DEPARTMENTS)[0], // القسم الحالي
+    dept: 'all', // القسم الحالي
     user: null, // المستخدم الحالي { username, name }
 }

@@ -212,3 +212,12 @@ export function loadVisible(storeKey, scope) {
     loadRows(storeKey, s).map((row) => ({ ...row, scope: s }))
   )
 }
+
+// هل في هذا القسم أي بيانات محفوظة؟ (لمنع حذف قسم فيه بيانات)
+export function scopeHasData(scope) {
+  const suffix = `:${scope}`
+  return Object.entries(cache).some(
+    ([key, rows]) =>
+      key.startsWith('docs:') && key.endsWith(suffix) && Array.isArray(rows) && rows.length > 0
+  )
+}

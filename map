@@ -17,7 +17,8 @@ src/
     │   ├── select.css
     │   ├── multi-select.css
     │   ├── checkbox.css
-    │   └── print.css
+    │   └── print.css 
+    │   └── dropdown.css
     └── pages/                 ← لكل صفحة
         ├── login.css
         ├── home.css
@@ -28,7 +29,10 @@ src/
         ├── general-journal.css
         ├── receipt.css
         ├── receipt-report.css
+        ├── settings.css 
         └── general-ledger.css
+            
+                
 ├── core/
 │   ├── state.js             ← العملات والمستخدم الحالي
 │   ├── utils.js             ← أدوات (بحث، ترتيب)
@@ -43,24 +47,31 @@ src/
 │   ├── toast.js             ← (الرسائل المنبثقة)
 │   ├── accountPicker.js     ← (اختيار الحساب بالاسم أو الرقم مع القائمة)
 │   ├── multiSelect.js       ← (اختيار الحساب بالاسم أو الرقم مع القائمة)
+│   ├── settings.js          ←  (قراءة وحفظ الإضافات)       
+│   ├── lists.js             ← (تعبئة قوائم العملة والنوع)
+│   ├── listPage.js          ←  (قالب صفحة إضافة)
+│   ├── dropdown.js        ←  (تغيير ستايل سكرول بار)
 │   └── confirm.js           ← (نافذة تأكيد الحذف)
 └── pages/
 │    ├── documents/           ← مجلد قائمة "مستندات"
 │    │   ├── payment.js       ← مستند صرف
 │    │   ├── journal.js       ← مستند قيد (مؤقت)
-│   │   └── receipt.js       ← وصل قبض (مؤقت)
+│    │   └── receipt.js       ← وصل قبض (مؤقت)
 │    ├── reports/             ← مجلد قائمة "كشوفات"
-│    │   ├── paymentReport.js      ← كشف مستندات صرف
+│    │   │paymentReport.js      ← كشف مستندات صرف
 │    │   ├── journalReport.js      ← مؤقت
 │    │   └── receiptReport.js      ← مؤقت
-│    ├── registers/ مجلد التقارير
-│        ├── generalJournal.js سجل اليومية العامة
-│        ├── generalLedger.js سجل الأستاذ العام
-│        └── guide/               ← مجلد قائمة "الدليل"
-│        ├── accounts.js      ← الدليل المحاسبي
-│        ├── accounts.txt     ← بياناته الافتراضية
-│        └── costcenters.js   ← مراكز التكلفة
-│
+│    └── registers/ مجلد التقارير
+│    │    ├── generalJournal.js سجل اليومية العامة
+│    │    ├── generalLedger.js سجل الأستاذ العام
+│    │    └── guide/               ← مجلد قائمة "الدليل"
+│    │    ├── accounts.js      ← الدليل المحاسبي
+│    │    ├── accounts.txt     ← بياناته الافتراضية
+│    │    └── costcenters.js   ← مراكز التكلفة
+│    └── settings /  مجلد الاعدادات
+│          ├── currencies.js
+│          ├── departments.js
+│          └── entryTypes.js
 └──server
     └── server.js
 .gitignore

@@ -16,6 +16,7 @@
 @import "./styles/shared/date-picker.css";
 @import "./styles/shared/account-picker.css";
 @import "./styles/shared/select.css";
+@import "./styles/shared/dropdown.css";
 @import "./styles/shared/multi-select.css";
 @import "./styles/shared/checkbox.css";
 
@@ -30,6 +31,7 @@
 @import "./styles/pages/general-ledger.css";
 @import "./styles/pages/receipt.css";
 @import "./styles/pages/receipt-report.css";
+@import "./styles/pages/settings.css";
 
 /* ===== الطباعة (آخر شيء) ===== */
 @import "./styles/shared/print.css";

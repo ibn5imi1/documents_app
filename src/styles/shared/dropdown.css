@@ -1,0 +1,108 @@
+/* =====================================================
+   القوائم المنسدلة المخصصة: تحل محل كل <select>
+   بتصميم قوائم النافبار (وتشمل أي قائمة مستقبلية تلقائياً)
+   ===================================================== */
+
+/* القائمة الأصلية مخفية (تبقى للكود فقط) */
+select.dd-native {
+    display: none !important;
+}
+
+.dd {
+    position: relative;
+    width: 100%;
+}
+
+/* زر القائمة (المغلقة) */
+.dd-button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+    text-align: right;
+    cursor: pointer;
+}
+
+.dd-button:focus-visible {
+    outline: 2px solid var(--primary);
+}
+
+.dd.open .dd-button {
+    border-color: var(--primary);
+}
+
+.dd-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dd-arrow {
+    flex-shrink: 0;
+    color: var(--primary);
+    transition: transform 0.2s;
+}
+
+.dd.open .dd-arrow {
+    transform: rotate(180deg);
+}
+
+.dd.disabled .dd-button {
+    background: #eef1f5;
+    cursor: not-allowed;
+    opacity: 0.75;
+}
+
+/* القائمة المفتوحة: نفس شكل .dropdown في النافبار */
+.dd-list {
+    position: fixed;
+    width: max-content;
+    max-width: 380px;
+    list-style: none;
+    background: #fff;
+    color: var(--text);
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+    overflow-y: auto;
+    z-index: 1000;
+}
+
+.dd-list li {
+    padding: 12px 16px;
+    cursor: pointer;
+}
+
+.dd-list li:hover {
+    background: #eaf0f7;
+}
+
+.dd-list li.selected {
+    background: #dce8f5;
+    font-weight: 700;
+}
+
+.dd-list li.disabled {
+    color: #9aa4b0;
+    cursor: not-allowed;
+}
+
+/* قائمة القسم في النافبار */
+.nav-tools .dd {
+    width: 160px;
+}
+
+.nav-tools .dd-button {
+    padding: 6px 10px;
+}
+
+/* قائمة مركز التكلفة داخل جدول مستند القيد */
+.lines-table .dd-button {
+    padding: 8px 10px;
+}

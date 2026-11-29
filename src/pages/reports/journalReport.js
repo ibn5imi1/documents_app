@@ -109,7 +109,7 @@ let errorTimer = null;
 
 // اختيار الأنواع المطلوبة (متعدد)
 const typesPicker = createMultiSelect({
-  options: ENTRY_TYPES,
+  options: [...ENTRY_TYPES],
   placeholder: "اختر الأنواع",
   unit: "أنواع",
   onChange: () => {
@@ -117,6 +117,9 @@ const typesPicker = createMultiSelect({
   },
 });
 $(".host-types", el).appendChild(typesPicker.el);
+
+// عند إضافة نوع قيد جديد من «إضافات» تظهر الأنواع محدَّثة
+window.addEventListener('settings-changed', () => typesPicker.setOptions(ENTRY_TYPES))
 
 // لودر عند كثرة المستندات
 const loader = createLoader($(".table-wrap", el));

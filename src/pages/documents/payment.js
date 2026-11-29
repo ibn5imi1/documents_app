@@ -1,4 +1,5 @@
 import { state, DEPARTMENTS, CURRENCIES } from "../../core/state.js";
+import { fillCurrencySelect } from '../../core/lists.js'
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
 import { todayISO } from "../../core/dates.js";
@@ -110,13 +111,11 @@ const chequeDate = createDateField();
 $(".host-date", el).appendChild(docDate.el);
 $(".host-cheque-date", el).appendChild(chequeDate.el);
 
-// قائمة العملات
-for (const currency of CURRENCIES) {
-  const option = document.createElement("option");
-  option.value = currency;
-  option.textContent = currency;
-  $(".f-currency", el).appendChild(option);
-}
+
+// قائمة العملات: تُؤخذ من «إضافات ← عملة جديدة»
+const currencySelect = $('.f-currency', el)
+fillCurrencySelect(currencySelect)
+window.addEventListener('settings-changed', () => fillCurrencySelect(currencySelect))
 
 /* ================== رقم المستند ================== */
 const numberInput = $(".f-number", el);
@@ -291,10 +290,10 @@ function resetForm() {
   setNumber(numbering.next(state.dept)); // الرقم المقترح، ويمكن تعديله
   docDate.setValue(todayISO());
   chequeDate.setValue("");
-  $(".f-currency", el).value = CURRENCIES[0];
+  fillCurrencySelect(currencySelect, '');
   $(".f-cancelled", el).checked = false;
-  $(".f-accountant", el).value = state.user?.name ?? ""; // يمكن تغييره
-
+  $('.f-accountant', el).value = '' // فارغ: يكتب المحاسب اسمه
+  
   tbody.replaceChildren();
   addLine();
   addLine();
@@ -316,7 +315,7 @@ function loadForEdit(doc) {
   $(".f-beneficiary", el).value = doc.beneficiary ?? "";
   $(".f-cheque-number", el).value = doc.chequeNumber ?? "";
   chequeDate.setValue(doc.chequeDate ?? "");
-  $(".f-currency", el).value = doc.currency ?? CURRENCIES[0];
+  fillCurrencySelect(currencySelect, doc.currency ?? '');
   $(".f-journal", el).value = doc.journalNumber ?? "";
   $(".f-accountant", el).value = doc.accountant ?? "";
   $(".f-manager", el).value = doc.manager ?? "";

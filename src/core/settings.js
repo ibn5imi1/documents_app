@@ -1,0 +1,108 @@
+import {
+    state,
+    DEPARTMENTS,
+    CURRENCIES,
+    BUILT_IN_CURRENCIES,
+    ENTRY_TYPES,
+    BUILT_IN_ENTRY_TYPES,
+} from './state.js'
+import { loadRows, saveRows, scopeHasData } from './storage.js'
+import { normalize } from './utils.js'
+
+// الإضافات تُحفظ مثل بقية البيانات
+const STORE = {
+    currencies: 'setting-currencies',
+    departments: 'setting-departments',
+    entryTypes: 'setting-entry-types',
+}
+
+export const getItems = (kind) => loadRows(STORE[kind], 'all')
+
+const cleanName = (text) => String(text ?? '').replace(/\s+/g, ' ').trim()
+
+// أسماء أساسية لا يجوز تكرارها ولا حذفها
+function reservedNames(kind) {
+    if (kind === 'currencies') return BUILT_IN_CURRENCIES
+    if (kind === 'departments') return [DEPARTMENTS.all]
+    if (kind === 'entryTypes') return BUILT_IN_ENTRY_TYPES
+    return []
+}
+
+// تحميل الإضافات إلى القوائم التي يقرأ منها البرنامج، ثم إعلام الصفحات
+export function applySettings() {
+    // «دينار» أساسية: نحذف أي نسخة منها أُضيفت سابقاً بيد المستخدم
+    const storedCurrencies = getItems('currencies')
+    const addedCurrencies = storedCurrencies.filter(
+        (item) => !BUILT_IN_CURRENCIES.some((name) => normalize(name) === normalize(item.name))
+    )
+    if (addedCurrencies.length !== storedCurrencies.length) {
+        saveRows(STORE.currencies, 'all', addedCurrencies)
+    }
+
+    CURRENCIES.splice(
+        0,
+        CURRENCIES.length,
+        ...BUILT_IN_CURRENCIES,
+        ...addedCurrencies.map((item) => item.name)
+    )
+
+    for (const key of Object.keys(DEPARTMENTS)) {
+        if (key !== 'all') delete DEPARTMENTS[key]
+    }
+    for (const item of getItems('departments')) DEPARTMENTS[item.id] = item.name
+
+    ENTRY_TYPES.splice(
+        0,
+        ENTRY_TYPES.length,
+        ...BUILT_IN_ENTRY_TYPES,
+        ...getItems('entryTypes').map((item) => item.name)
+    )
+
+    // إذا حُذف القسم الحالي نرجع إلى «الكل»
+    if (!(state.dept in DEPARTMENTS)) state.dept = 'all'
+
+    window.dispatchEvent(new Event('settings-changed'))
+}
+
+export function addItem(kind, rawName) {
+    const name = cleanName(rawName)
+    if (!name) return { ok: false, error: 'اكتب الاسم أولاً' }
+
+    const items = getItems(kind)
+    const taken = [...items.map((item) => item.name), ...reservedNames(kind)]
+    if (taken.some((existing) => normalize(existing) === normalize(name))) {
+        return { ok: false, error: `«${name}» موجود مسبقاً` }
+    }
+
+    // رقم القسم يُستعمل مفتاحاً للتخزين فيجب أن يكون أحرفاً لاتينية وأرقاماً
+    const id = kind === 'departments' ? `d${Date.now()}` : String(Date.now())
+    const item = { id, name }
+    items.push(item)
+    saveRows(STORE[kind], 'all', items)
+
+    applySettings()
+    return { ok: true, item }
+}
+
+export function removeItem(kind, id) {
+    const items = getItems(kind)
+    const item = items.find((entry) => String(entry.id) === String(id))
+    if (!item) return { ok: false, error: 'العنصر غير موجود' }
+
+    if (kind === 'departments' && scopeHasData(item.id)) {
+        return { ok: false, error: `لا يمكن حذف قسم «${item.name}» لأن فيه بيانات محفوظة` }
+    }
+
+    saveRows(
+        STORE[kind],
+        'all',
+        items.filter((entry) => String(entry.id) !== String(id))
+    )
+    applySettings()
+    return { ok: true, item }
+}
+
+// عند تعديل البيانات من متصفح آخر نعيد القراءة
+window.addEventListener('data-refreshed', applySettings)
+
+applySettings() // عند فتح البرنامج
