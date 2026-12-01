@@ -106,3 +106,14 @@ select.dd-native {
 .lines-table .dd-button {
     padding: 8px 10px;
 }
+
+/* قوائم الشهر والسنة داخل التقويم بنفس شكل القوائم العامة */
+.dp-head .dd {
+    flex: 1;
+    min-width: 0;
+}
+
+.dp-head .dd-button {
+    padding: 6px 8px;
+    font-size: 14px;
+}

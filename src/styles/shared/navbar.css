@@ -53,7 +53,6 @@
   list-style: none;
   border-radius: 0 0 8px 8px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
   z-index: 10;
 }
 
@@ -84,4 +83,56 @@
 
 .nav-tools .btn {
   padding: 6px 14px;
+}
+
+/* ===== قائمة جانبية داخل القائمة المنسدلة (مثل: الميزان) ===== */
+.dropdown>li:last-child {
+  border-radius: 0 0 8px 8px;
+}
+
+.dropdown li.has-sub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* سهم يشير إلى جهة فتح القائمة الجانبية */
+.dropdown li.has-sub::after {
+  content: "◂";
+  color: var(--primary);
+}
+
+.dropdown li.has-sub:hover {
+  background: #eaf0f7;
+}
+
+.submenu {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 100%;
+  min-width: 270px;
+  list-style: none;
+  background: #fff;
+  color: var(--text);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  z-index: 11;
+}
+
+.dropdown li.has-sub:hover>.submenu {
+  display: block;
+}
+
+.submenu li {
+  padding: 12px 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.submenu li:hover {
+  background: #eaf0f7;
 }

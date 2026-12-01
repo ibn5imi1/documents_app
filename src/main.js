@@ -20,12 +20,16 @@ import generalLedger from './pages/registers/generalLedger.js'
 import addCurrency from './pages/settings/currencies.js'
 import addDepartment from './pages/settings/departments.js'
 import addEntryType from './pages/settings/entryTypes.js'
+import trialMonthly from './pages/balance/monthly.js'
+import trialAnnualBefore from './pages/balance/annualBeforeClosing.js'
+import trialAnnualAfter from './pages/balance/annualAfterClosing.js'
 
 const PAGES = [
   accounts, costCenters,
   payment, journal, receipt,
   paymentReport, journalReport, receiptReport,
   generalJournal, generalLedger,
+  trialMonthly, trialAnnualBefore, trialAnnualAfter,
   addCurrency, addDepartment, addEntryType,
 ]
 

@@ -1,0 +1,97 @@
+/* ===== ميزان المراجعة ===== */
+.filter-box.tb-filter {
+    grid-template-columns: 300px;
+}
+
+.tb-table {
+    width: 100%;
+    min-width: 1280px;
+}
+
+/* رأس الجدول بصفين: يثبت كله أعلى الجدول عند التمرير */
+.tb-table thead th {
+    position: static;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.tb-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+/* الدليل المحاسبي واسم الحساب */
+.tb-table td.c-acc {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.tb-table td.c-name {
+    text-align: right;
+    white-space: normal;
+}
+
+/* ألوان المجموعات الثلاث: الافتتاحي برتقالي، الحركة أزرق، النهائي أخضر */
+.tb-table th.g-open {
+    background: #fff4e0;
+}
+
+.tb-table th.g-move {
+    background: #eaf3ff;
+}
+
+.tb-table th.g-final {
+    background: #dff3e6;
+}
+
+.tb-table th.tb-group {
+    font-size: 15px;
+}
+
+.tb-table td.num {
+    direction: ltr;
+    text-align: center;
+}
+
+/* الأصفار بلون هادئ */
+.tb-table td.zero {
+    color: #b6bfca;
+    font-weight: 400;
+}
+.tb-table th.g-bal {
+    background: #f1ebfa;
+}
+
+/* ظل خفيف لأعمدة الأرصدة النهائية للتمييز */
+.tb-table td.g-final {
+    background: #f6fbf8;
+    font-weight: 700;
+}
+
+/* آخر الجدول: المجموع */
+.tb-table tfoot td {
+    background: #eaf0f7;
+    font-weight: 700;
+    direction: ltr;
+    text-align: center;
+}
+
+.tb-table tfoot .t-label {
+    direction: rtl;
+    text-align: right;
+    padding-inline: 16px;
+}
+
+.tb-check {
+    margin-top: 12px;
+    font-weight: 700;
+}
+
+.tb-check.ok {
+    color: #1e8449;
+}
+
+.tb-check.bad {
+    color: var(--danger);
+}

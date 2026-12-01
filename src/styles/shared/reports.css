@@ -58,7 +58,7 @@
 }
 
 /* حقل يُتجاهل (مثل التاريخ عند الكشف برقم) */
-.field.ignored > span {
+.field.ignored>span {
   color: #9aa4b0;
 }
 
@@ -72,4 +72,18 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* =====================================================
+   جداول الكشوفات: كل الكلام في المنتصف (أفقياً وعمودياً)
+   كشف مستندات الصرف + كشف مستند قيد + كشف وصل قبض
+   ===================================================== */
+.table-wrap .rpt-table th,
+.table-wrap .rpt-table td,
+.table-wrap .jrpt-table th,
+.table-wrap .jrpt-table td,
+.table-wrap .rcrpt-table th,
+.table-wrap .rcrpt-table td {
+  text-align: center;
+  vertical-align: middle;
 }

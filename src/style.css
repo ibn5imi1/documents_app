@@ -19,6 +19,7 @@
 @import "./styles/shared/dropdown.css";
 @import "./styles/shared/multi-select.css";
 @import "./styles/shared/checkbox.css";
+@import "./styles/pages/balance.css";
 
 /* ===== الصفحات ===== */
 @import "./styles/pages/login.css";

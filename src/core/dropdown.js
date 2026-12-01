@@ -21,7 +21,7 @@ window.addEventListener(
 
 export function enhanceSelect(select) {
     // قوائم التقويم (الشهر والسنة) تبقى كما هي
-    if (select.dataset.enhanced || select.multiple || select.closest('.date-popup')) return
+    if (select.dataset.enhanced || select.multiple) return
     select.dataset.enhanced = '1'
     select.classList.add('dd-native')
 

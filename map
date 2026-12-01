@@ -30,6 +30,7 @@ src/
         ├── receipt.css
         ├── receipt-report.css
         ├── settings.css 
+        ├── balance.css 
         └── general-ledger.css
             
                 
@@ -69,9 +70,13 @@ src/
 │    │    ├── accounts.txt     ← بياناته الافتراضية
 │    │    └── costcenters.js   ← مراكز التكلفة
 │    └── settings /  مجلد الاعدادات
-│          ├── currencies.js
-│          ├── departments.js
-│          └── entryTypes.js
+│    │     ├── currencies.js
+│    │      ├── departments.js
+│    │      └── entryTypes.js
+│    └── balance
+│          ├── annualBeforeClosing.js ← جديد (الميزان السنوي قبل الغلق) 
+│          ├── monthly.js  ← جديد (مؤقت)
+│          └── annualAfterClosing.js  جديد 
 └──server
     └── server.js
 .gitignore
