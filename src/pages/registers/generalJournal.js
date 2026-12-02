@@ -7,6 +7,7 @@ import { createDateField } from '../../core/datePicker.js'
 import { createLoader, createRowRenderer } from '../../core/loader.js'
 import { exportToExcel } from '../../core/excelExport.js'
 import { STORE_KEY as PAYMENT_STORE } from '../documents/payment.js'
+import { STORE_KEY as JOURNAL_STORE } from '../documents/journal.js'
 
 const ACCOUNTS_STORE = 'accounts' // الدليل المحاسبي (مشترك لكل الأقسام)
 
@@ -71,7 +72,44 @@ function paymentEntries(accountName, cancelled) {
     })
 }
 
-const SOURCES = [paymentEntries]
+// مستندات القيد: تظهر بكل أنواعها (يومية، افتتاحي، ختامي، غلق...) ويظهر نوع كل مستند
+function journalEntries(accountName, cancelled) {
+  return loadVisible(JOURNAL_STORE, state.dept)
+    .filter((doc) => Boolean(doc.cancelled) === cancelled)
+    .map((doc) => {
+      const lines = doc.lines ?? []
+
+      // مجموع المدين والدائن لكل جذر
+      const rootTotals = new Map()
+      for (const line of lines) {
+        const root = rootOf(line.accountNumber)
+        if (!root) continue
+        const total = rootTotals.get(root) ?? { debit: 0, credit: 0 }
+        total.debit += Number(line.debit) || 0
+        total.credit += Number(line.credit) || 0
+        rootTotals.set(root, total)
+      }
+
+      const type = doc.type ?? 'مستند قيد'
+
+      return {
+        id: doc.id,
+        date: doc.date ?? '',
+        type: cancelled ? `${type} بطال` : type,
+        debitNames: lines.filter((l) => l.debit > 0).map(accountName),
+        creditNames: lines.filter((l) => l.credit > 0).map(accountName),
+        statement: doc.statement ?? '',
+        chequeNumber: '', // لا ينطبق على مستند القيد
+        payNo: '', // مستند الصرف (لا ينطبق على مستند القيد)
+        jvNo: doc.number, // مستند القيد
+        journalNo: doc.journalNumber ?? '', // ت اليومية
+        amount: doc.totalDebit,
+        rootTotals,
+      }
+    })
+}
+
+const SOURCES = [paymentEntries, journalEntries]
 
 /* ================== بناء الصفحة ================== */
 const el = document.createElement('section')
@@ -99,6 +137,8 @@ el.innerHTML = `
         <option value="date-desc">حسب التاريخ تنازلي</option>
         <option value="pay-asc">حسب مستند الصرف تصاعدي</option>
         <option value="pay-desc">حسب مستند الصرف تنازلي</option>
+        <option value="jv-asc">حسب مستند القيد تصاعدي</option>
+        <option value="jv-desc">حسب مستند القيد تنازلي</option>
       </select></label>
     <label class="field"><span>إظهار التفاصيل</span>
       <select class="g-detail">
@@ -196,9 +236,10 @@ function sortEntries(entries, sortKey) {
       return (compareText(a.date, b.date) || a.id - b.id) * sign
     }
 
-    // حسب مستند الصرف: من لا يملك رقماً يبقى في الآخر في الاتجاهين
-    const pa = String(a.payNo ?? '').trim()
-    const pb = String(b.payNo ?? '').trim()
+    // حسب مستند الصرف أو مستند القيد: من لا يملك رقماً يبقى في الآخر في الاتجاهين
+    const key = field === 'jv' ? 'jvNo' : 'payNo'
+    const pa = String(a[key] ?? '').trim()
+    const pb = String(b[key] ?? '').trim()
     if (!pa && pb) return 1
     if (pa && !pb) return -1
 
