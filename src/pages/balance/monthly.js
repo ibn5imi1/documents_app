@@ -1,3 +1,14 @@
-import { createPlaceholderPage } from '../../core/placeholderPage.js'
+// صفحة مؤقتة حتى تُحدَّد تفاصيل الميزان الشهري (بالمجاميع)
+const el = document.createElement("section");
+el.id = "page-tb-monthly-totals";
+el.className = "page hidden";
+el.innerHTML = `
+  <h2 class="page-title">ميزان المراجعة الشهري (بالمجاميع)</h2>
+  <p>هذه الصفحة قيد الإعداد.</p>
+`;
 
-export default createPlaceholderPage({ id: 'page-tb-monthly', title: 'ميزان المراجعة الشهري' })
+export const monthlyTotals = {
+  id: "page-tb-monthly-totals",
+  el,
+  render() {},
+};

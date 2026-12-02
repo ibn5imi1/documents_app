@@ -51,7 +51,8 @@ src/
 │   ├── settings.js          ←  (قراءة وحفظ الإضافات)       
 │   ├── lists.js             ← (تعبئة قوائم العملة والنوع)
 │   ├── listPage.js          ←  (قالب صفحة إضافة)
-│   ├── dropdown.js        ←  (تغيير ستايل سكرول بار)
+│   ├── dropdown.js          ←  (تغيير ستايل سكرول بار)
+│   ├── navClick.js          ←  (   )
 │   └── confirm.js           ← (نافذة تأكيد الحذف)
 └── pages/
 │    ├── documents/           ← مجلد قائمة "مستندات"
@@ -76,6 +77,7 @@ src/
 │    └── balance
 │          ├── annualBeforeClosing.js ← جديد (الميزان السنوي قبل الغلق) 
 │          ├── monthly.js  ← جديد (مؤقت)
+│          ├── monthlyBalances  ← جديد (مؤقت)
 │          └── annualAfterClosing.js  جديد 
 └──server
     └── server.js

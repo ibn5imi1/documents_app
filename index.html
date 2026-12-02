@@ -65,20 +65,29 @@
               <ul class="dropdown">
                 <li data-page="page-general-journal">سجل اليومية العامة</li>
                 <li data-page="page-general-ledger">سجل الأستاذ العام</li>
-                <ul class="dropdown">
-                  <li class="has-sub">
-                    الميزان
-                    <ul class="submenu">
-                      <li data-page="page-tb-monthly">ميزان المراجعة الشهري</li>
-                      <li data-page="page-tb-annual-before">
-                        ميزان المراجعة السنوي (قبل الغلق)
-                      </li>
-                      <li data-page="page-tb-annual-after">
-                        ميزان المراجعة السنوي (بعد الغلق)
-                      </li>
-                    </ul>
-                  </li>
-                </ul>
+
+                <li class="has-sub">
+                  الميزان
+                  <ul class="sub">
+                    <li class="has-sub">
+                      ميزان المراجعة الشهري
+                      <ul class="sub">
+                        <li data-page="page-tb-monthly-balances">
+                          ميزان المراجعة الشهري (بالأرصدة)
+                        </li>
+                        <li data-page="page-tb-monthly-totals">
+                          ميزان المراجعة الشهري (بالمجاميع)
+                        </li>
+                      </ul>
+                    </li>
+                    <li data-page="page-tb-annual-before">
+                      ميزان المراجعة السنوي (قبل الغلق)
+                    </li>
+                    <li data-page="page-tb-annual-after">
+                      ميزان المراجعة السنوي (بعد الغلق)
+                    </li>
+                  </ul>
+                </li>
               </ul>
             </li>
 
