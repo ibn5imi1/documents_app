@@ -22,7 +22,7 @@ import addCurrency from "./pages/settings/currencies.js";
 import addDepartment from "./pages/settings/departments.js";
 import addEntryType from "./pages/settings/entryTypes.js";
 import monthlyBalances from "./pages/balance/monthlyBalances.js";
-import { monthlyTotals } from "./pages/balance/monthly.js";
+import monthlyTotals from "./pages/balance/monthlyTotals.js";
 import trialAnnualBefore from "./pages/balance/annualBeforeClosing.js";
 import trialAnnualAfter from "./pages/balance/annualAfterClosing.js";
 

@@ -78,6 +78,7 @@ src/
 │          ├── annualBeforeClosing.js ← جديد (الميزان السنوي قبل الغلق) 
 │          ├── monthly.js  ← جديد (مؤقت)
 │          ├── monthlyBalances  ← جديد (مؤقت)
+│          ├── monthlyTotals.js
 │          └── annualAfterClosing.js  جديد 
 └──server
     └── server.js
