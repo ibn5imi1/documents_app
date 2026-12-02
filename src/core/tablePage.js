@@ -1,9 +1,11 @@
+// table page
 import { state, DEPARTMENTS } from './state.js'
 import { scopeOf, loadRows, saveRows, loadVisible } from './storage.js'
 import { seedIfEmpty } from './seed.js'
 import { $, normalize, compareNumbers } from './utils.js'
 import { createLoader, createRowRenderer } from './loader.js'
 import { showToast } from './toast.js'
+import { exportToExcel } from './excelExport.js'
 
 /* ===== نافذة الإضافة والتعديل (واحدة مشتركة لكل الصفحات) ===== */
 const dialog = $('#entry-dialog')
@@ -139,6 +141,7 @@ export function createTablePage(cfg) {
       <input class="search" type="search" placeholder="بحث بالاسم أو الرقم..." />
       <button class="btn btn-primary btn-add" type="button">+ ${cfg.addLabel}</button>
       <button class="btn btn-light btn-print" type="button">طباعة</button>
+      <button class="btn btn-light btn-export" type="button">تصدير Excel</button>
     </div>
 
     <p class="count"></p>
@@ -164,6 +167,7 @@ export function createTablePage(cfg) {
   `
 
     const page = { id: cfg.id, cfg, el, render }
+    let shownRows = [] // الصفوف المعروضة حالياً (للتصدير)
 
     // لودر للجداول الكبيرة (مثل الدليل المحاسبي)
     const tbody = $('tbody', el)
@@ -204,6 +208,7 @@ export function createTablePage(cfg) {
                     normalize(r.name).includes(term)
             )
             .sort((a, b) => compareNumbers(a.number, b.number))
+            shownRows = rows
 
         // الدليل المحاسبي لا علاقة له بالأقسام: لا يظهر أي اسم قسم فيه
         $('.dept-badge', el).textContent = cfg.global ? '' : DEPARTMENTS[state.dept]
@@ -221,5 +226,22 @@ export function createTablePage(cfg) {
     $('.btn-add', el).addEventListener('click', () => openDialog(page))
     $('.btn-print', el).addEventListener('click', () => window.print())
 
+    $('.btn-export', el).addEventListener('click', () => {
+        if (!shownRows.length) return showToast('لا توجد بيانات للتصدير', 'delete')
+        exportToExcel({
+            fileName: cfg.title,
+            sheetName: cfg.title,
+            title: cfg.title,
+            notes: [cfg.global ? '' : `القسم: ${DEPARTMENTS[state.dept]}`, $('.count', el).textContent].filter(Boolean),
+            widths: [8, 18, 60],
+            freezeHeader: true,
+            tables: [
+                {
+                    head: ['#', cfg.numLabel, cfg.nameLabel],
+                    body: shownRows.map((r, i) => [i + 1, r.number, r.name]),
+                },
+            ],
+        })
+    })
     return page
 }

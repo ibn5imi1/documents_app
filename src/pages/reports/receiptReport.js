@@ -1,3 +1,4 @@
+// receiptReport
 import { state, DEPARTMENTS } from "../../core/state.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin, normalize } from "../../core/utils.js";
@@ -6,6 +7,7 @@ import { createDateField } from "../../core/datePicker.js";
 import { navigate } from "../../core/nav.js";
 import { createLoader, createRowRenderer } from "../../core/loader.js";
 import { showToast } from "../../core/toast.js";
+import { exportToExcel } from "../../core/excelExport.js";
 import receipt, { STORE_KEY, numbering } from "../documents/receipt.js";
 
 /* ================== بناء الصفحة ================== */
@@ -50,6 +52,7 @@ el.innerHTML = `
     <div class="filter-actions">
       <button class="btn btn-primary r-show" type="button">عرض</button>
       <button class="btn btn-light r-clear" type="button">مسح</button>
+      <button class="btn btn-light r-export no-print" type="button">تصدير Excel</button>
     </div>
   </div>
   <p class="filter-hint">
@@ -108,6 +111,8 @@ const drawRows = createRowRenderer({ tbody, loader });
 
 let searched = false;
 let errorTimer = null;
+let shownDocs = []; // الوصولات المعروضة حالياً (للتصدير)
+let lastPeriod = ""; // نص الفترة في آخر كشف (للتصدير)
 
 /* ================== أدوات ================== */
 function showError(text) {
@@ -249,18 +254,18 @@ function search() {
 
   sortDocs(docs, $(".r-sort", el).value);
 
+  shownDocs = docs;
+  lastPeriod = ignoreDates
+    ? ""
+    : `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`;
   searched = true;
   renderTable(docs);
 }
 
 /* ================== ملخص المقبوضات ================== */
-// بطاقة لكل عملة: عدد الوصولات، الإجمالي، المقبوض نقداً، والمقبوض بصكوك
-function renderSummary(docs) {
-  const box = $(".rcpt-summary", el);
-  box.replaceChildren();
-  box.classList.toggle("hidden", docs.length === 0);
-  if (!docs.length) return;
-
+// إحصاء كل عملة: عدد الوصولات، الإجمالي، المقبوض نقداً، والمقبوض بصكوك
+// (يُستعمل في البطاقات وفي التصدير إلى Excel)
+function summaryOf(docs) {
   const byCurrency = new Map();
   for (const doc of docs) {
     const stats = byCurrency.get(doc.currency) ?? {
@@ -275,8 +280,17 @@ function renderSummary(docs) {
     stats[doc.method === "cheque" ? "cheque" : "cash"] += total;
     byCurrency.set(doc.currency, stats);
   }
+  return byCurrency;
+}
 
-  for (const [currency, stats] of byCurrency) {
+// بطاقة لكل عملة
+function renderSummary(docs) {
+  const box = $(".rcpt-summary", el);
+  box.replaceChildren();
+  box.classList.toggle("hidden", docs.length === 0);
+  if (!docs.length) return;
+
+  for (const [currency, stats] of summaryOf(docs)) {
     const card = document.createElement("div");
     card.className = "sum-card";
     card.innerHTML = `
@@ -324,7 +338,7 @@ function buildRow(doc, index) {
     cell(doc.number),
     cell(formatDate(doc.date)),
     cell(doc.receiverName),
-    cell(doc.receiverName),
+    cell(doc.cashierName),
     methodCell(doc.method),
     cell(doc.chequeNumber),
     cell(doc.currency),
@@ -447,6 +461,7 @@ function clearFilters() {
   syncKeyUI();
   showError("");
   searched = false;
+  shownDocs = [];
   renderSummary([]);
   drawRows([], buildRow);
   $(".count", el).textContent = "";
@@ -458,6 +473,69 @@ $(".r-show", el).addEventListener("click", search);
 $(".r-clear", el).addEventListener("click", clearFilters);
 $(".r-value", el).addEventListener("keydown", (e) => {
   if (e.key === "Enter") search();
+});
+
+// تصدير الكشف المعروض (مع ملخص المقبوضات) إلى Excel
+$(".r-export", el).addEventListener("click", () => {
+  if (!searched || !shownDocs.length)
+    return showError("اعرض الكشف أولاً (لا توجد بيانات للتصدير)");
+
+  const summary = [...summaryOf(shownDocs)].map(([currency, s]) => [
+    currency || "بدون عملة",
+    s.count,
+    s.total / 1000,
+    s.cash / 1000,
+    s.cheque / 1000,
+  ]);
+
+  exportToExcel({
+    fileName: "كشف وصل قبض",
+    sheetName: "كشف وصل قبض",
+    title: "كشف وصل قبض",
+    notes: [
+      `القسم: ${DEPARTMENTS[state.dept]}`,
+      lastPeriod,
+      $(".count", el).textContent,
+    ].filter(Boolean),
+    widths: [6, 12, 14, 24, 24, 10, 14, 12, 16, 40, 45],
+    tables: [
+      {
+        title: "ملخص المقبوضات",
+        head: ["العملة", "عدد الوصولات", "إجمالي المقبوض", "نقداً", "بصكوك"],
+        body: summary,
+      },
+      {
+        head: [
+          "#",
+          "رقم الوصل",
+          "التاريخ",
+          "المستفيد",
+          "أمين الصندوق",
+          "الطريقة",
+          "رقم الصك",
+          "العملة",
+          "المبلغ",
+          "المبلغ كتابة",
+          "الحسابات",
+        ],
+        body: shownDocs.map((d, i) => [
+          i + 1,
+          d.number,
+          formatDate(d.date),
+          d.receiverName ?? "",
+          d.cashierName ?? "",
+          d.method === "cheque" ? "صك" : "نقد",
+          d.chequeNumber ?? "",
+          d.currency ?? "",
+          Number(d.total) || 0,
+          d.amountWords ?? "",
+          (d.lines ?? [])
+            .map((l) => `${l.accountName || l.accountNumber} — ${fmtAmount(l.amount)}`)
+            .join("\n"),
+        ]),
+      },
+    ],
+  });
 });
 
 // تغيير طريقة الكشف، أو كتابة قيمة: نحدّث الحقول وحالة التاريخ

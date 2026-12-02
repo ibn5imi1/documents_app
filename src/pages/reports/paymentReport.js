@@ -1,3 +1,4 @@
+// paymentReport
 import { state, DEPARTMENTS } from '../../core/state.js'
 import { loadRows, saveRows, loadVisible } from '../../core/storage.js'
 import { $, toLatin } from '../../core/utils.js'
@@ -7,7 +8,7 @@ import { navigate } from '../../core/nav.js'
 import { createLoader, createRowRenderer } from '../../core/loader.js'
 import { showToast } from '../../core/toast.js'
 import payment, { STORE_KEY, numbering } from '../documents/payment.js'
-
+import { exportToExcel } from '../../core/excelExport.js'
 const SEARCH_FIELDS = { number: 'number', cheque: 'chequeNumber', journal: 'journalNumber' }
 
 /* ================== بناء الصفحة ================== */
@@ -48,6 +49,7 @@ el.innerHTML = `
     <div class="filter-actions">
       <button class="btn btn-primary r-show" type="button">عرض</button>
       <button class="btn btn-light r-clear" type="button">مسح</button>
+      <button class="btn btn-light r-export no-print" type="button">تصدير Excel</button>
     </div>
   </div>
   <p class="filter-hint">التاريخ (من وإلى) إلزامي. وعند كتابة قيمة في حقل «القيمة» يتم تجاهل التاريخ.</p>
@@ -98,6 +100,8 @@ const drawRows = createRowRenderer({ tbody, loader })
 
 let mode = 'normal' // normal | cancelled
 let searched = false
+let shownDocs = []
+let lastPeriod = ''
 let errorTimer = null
 
 /* ================== أدوات ================== */
@@ -208,6 +212,8 @@ function search() {
 
   sortDocs(docs, $('.r-sort', el).value)
 
+  shownDocs = docs
+  lastPeriod = value ? '' : `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`
   searched = true
   renderTable(docs)
 }
@@ -336,6 +342,7 @@ function clearFilters() {
   drawRows([], buildRow)
   $('.count', el).textContent = ''
   showEmpty('اختر الفترة (من وإلى) أو اكتب رقماً ثم اضغط «عرض»')
+  shownDocs = []
 }
 
 /* ================== الأحداث ================== */
@@ -363,6 +370,27 @@ el.querySelectorAll('.tab').forEach((tab) => {
   })
 })
 
+$('.r-export', el).addEventListener('click', () => {
+  if (!searched || !shownDocs.length) return showError('اعرض الكشف أولاً (لا توجد بيانات للتصدير)')
+  const kind = mode === 'cancelled' ? ' — المستندات البطالة' : ''
+  exportToExcel({
+    fileName: `كشف مستندات الصرف${kind}`,
+    sheetName: 'كشف مستندات الصرف',
+    title: `كشف مستندات الصرف${kind}`,
+    notes: [`القسم: ${DEPARTMENTS[state.dept]}`, lastPeriod, $('.count', el).textContent].filter(Boolean),
+    widths: [6, 14, 14, 28, 14, 14, 12, 16, 50],
+    freezeHeader: true,
+    tables: [
+      {
+        head: ['#', 'رقم المستند', 'التاريخ', 'المستفيد', 'رقم الصك', 'رقم اليومية', 'العملة', 'المبلغ', 'البيان'],
+        body: shownDocs.map((d, i) => [
+          i + 1, d.number, formatDate(d.date), d.beneficiary ?? '', d.chequeNumber ?? '',
+          d.journalNumber ?? '', d.currency ?? '', Number(d.totalDebit) || 0, d.statement ?? '',
+        ]),
+      },
+    ],
+  })
+})
 /* ================== واجهة الصفحة ================== */
 function render() {
   $('.dept-badge', el).textContent = DEPARTMENTS[state.dept]

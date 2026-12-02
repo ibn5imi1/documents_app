@@ -1,3 +1,4 @@
+// generalLedger
 import { state, DEPARTMENTS } from "../../core/state.js";
 import { loadRows, loadVisible } from "../../core/storage.js";
 import { $, compareNumbers } from "../../core/utils.js";
@@ -5,6 +6,7 @@ import { formatDate } from "../../core/dates.js";
 import { createDateField } from "../../core/datePicker.js";
 import { createAccountPicker } from "../../core/accountPicker.js";
 import { createLoader, nextFrame } from "../../core/loader.js";
+import { exportToExcel } from "../../core/excelExport.js";
 import { STORE_KEY as PAYMENT_STORE } from "../documents/payment.js";
 import {
   STORE_KEY as JOURNAL_STORE,
@@ -142,6 +144,7 @@ el.innerHTML = `
       <div class="filter-actions">
         <button class="btn btn-primary l-search" type="button">بحث</button>
         <button class="btn btn-light l-clear" type="button">مسح</button>
+        <button class="btn btn-light l-export no-print" type="button">تصدير Excel</button>
       </div>
     </div>
   </div>
@@ -200,6 +203,7 @@ const loader = createLoader(resultsBox);
 let searched = false;
 let errorTimer = null;
 let renderId = 0; // لإيقاف رسم قديم إذا بدأ بحث جديد
+let lastView = null; // { blocks, from, to, allMode } آخر كشف معروض (للتصدير)
 
 /* ================== أدوات ================== */
 function showError(text) {
@@ -418,7 +422,93 @@ function search() {
       : "لا توجد حسابات عليها حركات في الفترة المحددة";
   }
 
+  lastView = { blocks, from, to, allMode };
   renderBlocks(blocks, from, to);
+}
+
+/* ================== التصدير إلى Excel ================== */
+// كل حساب جدول مستقل (بعنوانه وأرصدته) داخل ورقة واحدة، كما يظهر على الشاشة
+function exportLedger() {
+  if (!searched || !lastView?.blocks.length) {
+    return showError("اعرض الكشف أولاً (لا توجد بيانات للتصدير)");
+  }
+
+  const { blocks, from, to, allMode } = lastView;
+  const num = (m) => m / 1000;
+  const period = `من ${formatDate(from)} إلى ${formatDate(to)}`;
+
+  const tables = blocks.map((block) => {
+    const bigDebit = block.totalDebit >= block.totalCredit;
+
+    // المجموع ثم الأرصدة الثلاثة تحت الجهة الأكبر (مثل الشاشة)
+    const foot = [
+      [
+        num(block.totalDebit),
+        num(block.totalCredit),
+        { v: "المجموع (مدين / دائن)", colSpan: 4, align: "right" },
+      ],
+    ];
+    const items = [
+      {
+        label: `رصيد الحركة السنوية من ${formatDate(from)} لغاية ${formatDate(to)}`,
+        value: num(Math.abs(block.movement)),
+        fill: "FFE6F0FA",
+      },
+      {
+        label: "الرصيد الافتتاحي",
+        value: balanceText(block.opening),
+        fill: "FFFFF3D1",
+      },
+      {
+        label: "الرصيد النهائي",
+        value: num(Math.abs(block.final)),
+        fill: "FFE0F4E4",
+      },
+    ];
+    for (const it of items) {
+      foot.push(
+        bigDebit
+          ? [
+            { v: it.value, fill: it.fill },
+            { v: it.label, colSpan: 5, fill: it.fill, align: "right" },
+          ]
+          : [
+            { v: "", fill: it.fill },
+            { v: it.value, fill: it.fill },
+            { v: it.label, colSpan: 4, fill: it.fill, align: "right" },
+          ],
+      );
+    }
+
+    return {
+      notes: [
+        `اسم الحساب: ${block.name}   |   الدليل المحاسبي: ${block.number}`,
+        `الرصيد الافتتاحي: ${balanceText(block.opening)}   |   الفترة: ${period}`,
+        `عدد الحركات: ${block.rows.length}`,
+      ],
+      head: ["المدين", "الدائن", "رقم المستند", "التاريخ", "النوع", "التفاصيل"],
+      body: block.rows.map((r) => [
+        r.debit ? num(r.debit) : "",
+        r.credit ? num(r.credit) : "",
+        r.number,
+        formatDate(r.date),
+        r.type,
+        r.details,
+      ]),
+      foot,
+    };
+  });
+
+  exportToExcel({
+    fileName: allMode
+      ? "سجل الأستاذ العام (جميع الحسابات)"
+      : `سجل الأستاذ العام - ${blocks[0].name}`,
+    sheetName: "سجل الأستاذ العام",
+    title: `سجل الأستاذ العام / ${DEPARTMENTS[state.dept]}`,
+    notes: allMode ? [`كشف جميع الحسابات — عدد الحسابات: ${blocks.length}`] : [],
+    widths: [16, 16, 14, 14, 22, 60],
+    tables,
+  });
 }
 
 function clearAll() {
@@ -429,6 +519,7 @@ function clearAll() {
   setAllMode(false);
   showError("");
   searched = false;
+  lastView = null;
   renderId++; // نوقف أي رسم جارٍ
   loader.hide();
   blocksBox.replaceChildren();
@@ -440,6 +531,7 @@ function clearAll() {
 /* ================== الأحداث ================== */
 $(".l-search", el).addEventListener("click", search);
 $(".l-clear", el).addEventListener("click", clearAll);
+$(".l-export", el).addEventListener("click", exportLedger);
 $(".l-all", el).addEventListener("change", (e) => setAllMode(e.target.checked));
 
 /* ================== واجهة الصفحة ================== */

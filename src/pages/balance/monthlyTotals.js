@@ -2,6 +2,8 @@ import { state, DEPARTMENTS, OPENING_TYPE, CLOSING_TYPES } from '../../core/stat
 import { loadRows, loadVisible } from '../../core/storage.js'
 import { $, compareNumbers } from '../../core/utils.js'
 import { createLoader, createRowRenderer } from '../../core/loader.js'
+import { showToast } from '../../core/toast.js'
+import { exportTrialBalance } from '../../core/excelExport.js'
 import { STORE_KEY as PAYMENT_STORE } from '../documents/payment.js'
 import { STORE_KEY as JOURNAL_STORE } from '../documents/journal.js'
 
@@ -40,6 +42,9 @@ el.innerHTML = `
         <option value="">اختر الشهر</option>
         ${MONTHS.map((name, i) => `<option value="${i + 1}">${i + 1} - ${name}</option>`).join('')}
       </select></label>
+    <div class="filter-actions">
+      <button class="btn btn-light tb-export no-print" type="button">تصدير Excel</button>
+    </div>
   </div>
   <p class="filter-hint">
     مجموع الأشهر السابقة = مجاميع مدين ودائن الافتتاحي ومستندات الصرف وقيود اليومية من بداية السنة إلى نهاية
@@ -107,6 +112,8 @@ const tbody = $('tbody', el)
 // لودر عند كثرة الحسابات
 const loader = createLoader($('.table-wrap', el))
 const drawRows = createRowRenderer({ tbody, loader })
+
+let lastView = null // { rows, totals } آخر ميزان معروض (للتصدير)
 
 /* ================== حساب الميزان ================== */
 function computeTotals(year, month) {
@@ -233,6 +240,7 @@ function show() {
 
     // السنة أو الشهر غير مكتملين
     if (!/^\d{4}$/.test(year) || !month) {
+        lastView = null
         results.classList.add('hidden')
         $('.start-hint', el).textContent = 'اكتب السنة المالية (4 أرقام) واختر الشهر ليظهر الميزان'
         drawRows([], buildRow)
@@ -243,6 +251,7 @@ function show() {
     results.classList.remove('hidden')
 
     const { rows, totals } = computeTotals(year, month)
+    lastView = { rows, totals }
     const monthName = MONTHS[month - 1]
 
     // عناوين توضيحية تتبع الشهر المختار
@@ -283,6 +292,32 @@ yearInput.addEventListener('input', () => {
     show()
 })
 monthSelect.addEventListener('change', show)
+
+// تصدير الميزان المعروض إلى Excel
+$('.tb-export', el).addEventListener('click', () => {
+    if (!lastView?.rows.length) return showToast('لا توجد بيانات للتصدير', 'delete')
+
+    const year = yearInput.value.trim()
+    const month = monthSelect.value
+    exportTrialBalance({
+        fileName: `ميزان المراجعة الشهري (بالمجاميع) ${year}-${month}`,
+        sheetName: 'الميزان الشهري (بالمجاميع)',
+        title: 'ميزان المراجعة الشهري (بالمجاميع)',
+        notes: [
+            `القسم: ${DEPARTMENTS[state.dept]}`,
+            $('.count', el).textContent,
+            $('.tb-check', el).textContent,
+        ],
+        groups: [
+            'مجموع الأشهر السابقة',
+            $('.tb-month-title', el).textContent,
+            $('.tb-cum-title', el).textContent,
+            $('.tb-end-title', el).textContent,
+        ],
+        keys: ['pd', 'pc', 'md', 'mc', 'cd', 'cc', 'fd', 'fc'],
+        ...lastView,
+    })
+})
 
 /* ================== واجهة الصفحة ================== */
 function render() {

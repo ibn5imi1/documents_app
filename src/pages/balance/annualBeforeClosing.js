@@ -2,6 +2,8 @@ import { state, DEPARTMENTS, OPENING_TYPE, CLOSING_TYPES } from '../../core/stat
 import { loadRows, loadVisible } from '../../core/storage.js'
 import { $, compareNumbers } from '../../core/utils.js'
 import { createLoader, createRowRenderer } from '../../core/loader.js'
+import { showToast } from '../../core/toast.js'
+import { exportTrialBalance } from '../../core/excelExport.js'
 import { STORE_KEY as PAYMENT_STORE } from '../documents/payment.js'
 import { STORE_KEY as JOURNAL_STORE } from '../documents/journal.js'
 
@@ -26,6 +28,9 @@ el.innerHTML = `
   <div class="filter-box tb-filter">
     <label class="field"><span>السنة المالية <em class="req">*</em></span>
       <select class="tb-year"></select></label>
+    <div class="filter-actions">
+      <button class="btn btn-light tb-export no-print" type="button">تصدير Excel</button>
+    </div>
   </div>
   <p class="filter-hint">
     الأرصدة الافتتاحية من القيد الافتتاحي لتلك السنة. مجموع الحركة السنوية تشمل مستندات الصرف وقيود اليومية
@@ -93,6 +98,8 @@ const tbody = $('tbody', el)
 // لودر عند كثرة الحسابات
 const loader = createLoader($('.table-wrap', el))
 const drawRows = createRowRenderer({ tbody, loader })
+
+let lastView = null // { rows, totals } آخر ميزان معروض (للتصدير)
 
 /* ================== السنوات المتاحة ================== */
 // السنوات التي فيها مستندات + السنة الحالية (الأحدث أولاً)
@@ -229,6 +236,7 @@ function show() {
 
     // لم تُختر سنة بعد
     if (!year) {
+        lastView = null
         results.classList.add('hidden')
         $('.start-hint', el).textContent = 'اختر السنة المالية ليظهر الميزان'
         drawRows([], buildRow)
@@ -239,6 +247,7 @@ function show() {
     results.classList.remove('hidden')
 
     const { rows, totals } = computeBalances(year)
+    lastView = { rows, totals }
 
     $('.count', el).textContent =
         `السنة المالية ${year} (من ${year}/01/01 إلى ${year}/12/31) — عدد الحسابات: ${rows.length}`
@@ -264,6 +273,25 @@ function show() {
 
 /* ================== الأحداث ================== */
 yearSelect.addEventListener('change', show)
+
+// تصدير الميزان المعروض إلى Excel
+$('.tb-export', el).addEventListener('click', () => {
+    if (!lastView?.rows.length) return showToast('لا توجد بيانات للتصدير', 'delete')
+
+    exportTrialBalance({
+        fileName: `ميزان المراجعة السنوي (قبل الغلق) ${yearSelect.value}`,
+        sheetName: 'الميزان السنوي قبل الغلق',
+        title: 'ميزان المراجعة السنوي (قبل الغلق)',
+        notes: [
+            `القسم: ${DEPARTMENTS[state.dept]}`,
+            $('.count', el).textContent,
+            $('.tb-check', el).textContent,
+        ],
+        groups: ['الأرصدة الافتتاحية', 'مجموع الحركة السنوية', 'أرصدة الحركة السنوية', 'الأرصدة النهائية'],
+        keys: ['od', 'oc', 'md', 'mc', 'bd', 'bc', 'fd', 'fc'],
+        ...lastView,
+    })
+})
 
 /* ================== واجهة الصفحة ================== */
 function render() {

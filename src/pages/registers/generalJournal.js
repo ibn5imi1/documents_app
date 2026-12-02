@@ -1,9 +1,11 @@
+// generalJournal
 import { state, DEPARTMENTS } from '../../core/state.js'
 import { loadRows, loadVisible } from '../../core/storage.js'
 import { $, toLatin } from '../../core/utils.js'
 import { formatDate } from '../../core/dates.js'
 import { createDateField } from '../../core/datePicker.js'
 import { createLoader, createRowRenderer } from '../../core/loader.js'
+import { exportToExcel } from '../../core/excelExport.js'
 import { STORE_KEY as PAYMENT_STORE } from '../documents/payment.js'
 
 const ACCOUNTS_STORE = 'accounts' // الدليل المحاسبي (مشترك لكل الأقسام)
@@ -106,6 +108,7 @@ el.innerHTML = `
     <div class="filter-actions">
       <button class="btn btn-primary g-show" type="button">عرض</button>
       <button class="btn btn-light g-clear" type="button">مسح</button>
+      <button class="btn btn-light g-export no-print" type="button">تصدير Excel</button>
     </div>
   </div>
   <p class="form-error error"></p>
@@ -136,6 +139,8 @@ let mode = 'normal' // normal | cancelled
 let searched = false
 let errorTimer = null
 let fiscalYear = '' // السنة المالية المعتمدة في آخر عرض (للطباعة لاحقاً)
+let lastView = null // { entries, roots } آخر سجل معروض (للتصدير)
+let lastPeriod = '' // نص الفترة في آخر عرض (للتصدير)
 
 /* ================== أدوات ================== */
 function showError(text) {
@@ -293,6 +298,8 @@ function search() {
     .map((root) => ({ root, name: accounts.get(root) ?? root }))
 
   fiscalYear = year
+  lastView = { entries, roots }
+  lastPeriod = `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`
   searched = true
   renderTable(entries, roots)
 }
@@ -347,6 +354,7 @@ function clearFilters() {
   showError('')
   fiscalYear = ''
   searched = false
+  lastView = null
   renderHeader([])
   drawRows([], () => null)
   $('.count', el).textContent = ''
@@ -361,6 +369,61 @@ $('.g-year', el).addEventListener('input', (e) => {
 })
 $('.g-year', el).addEventListener('keydown', (e) => {
   if (e.key === 'Enter') search()
+})
+
+// تصدير السجل المعروض إلى Excel (بنفس الأعمدة ومجموعات الجذور)
+$('.g-export', el).addEventListener('click', () => {
+  if (!searched || !lastView?.entries.length) {
+    return showError('اعرض السجل أولاً (لا توجد بيانات للتصدير)')
+  }
+
+  const { entries, roots } = lastView
+  const detailMode = $('.g-detail', el).value
+  const side = (names, many) =>
+    (detailMode === 'many' && names.length > 1 ? [many] : names).join('\n')
+  const span = roots.length ? 2 : 1
+
+  // العناوين: الأعمدة الثابتة تمتد على صفين، ولكل جذر مجموعة (مدين / دائن)
+  const head1 = [
+    ...FIXED_COLUMNS.map((c) => ({ v: c.label, rowSpan: span })),
+    ...roots.map(({ root, name }) => ({
+      v: name === root ? root : `${name} / ${root}`,
+      colSpan: 2,
+    })),
+  ]
+  const head = roots.length ? [head1, roots.flatMap(() => ['مدين', 'دائن'])] : [head1]
+
+  const body = entries.map((e) => [
+    e.seq,
+    formatDate(e.date),
+    side(e.debitNames, MANY_DEBIT),
+    side(e.creditNames, MANY_CREDIT),
+    e.statement,
+    e.chequeNumber,
+    e.payNo,
+    e.jvNo,
+    e.type,
+    e.journalNo,
+    Number(e.amount) || 0,
+    ...roots.flatMap(({ root }) => {
+      const t = e.rootTotals.get(root)
+      return [t?.debit ? t.debit : '', t?.credit ? t.credit : '']
+    }),
+  ])
+
+  const kind = mode === 'cancelled' ? ' — المستندات البطالة' : ''
+  exportToExcel({
+    fileName: `سجل اليومية العامة${kind}`,
+    sheetName: 'سجل اليومية العامة',
+    title: `سجل اليومية العامة${kind}`,
+    notes: [`القسم: ${DEPARTMENTS[state.dept]}`, lastPeriod, $('.count', el).textContent].filter(Boolean),
+    widths: [
+      ...FIXED_COLUMNS.map((c) => Math.max(8, Math.round(c.width / 7))),
+      ...roots.flatMap(() => [18, 18]),
+    ],
+    freezeHeader: true,
+    tables: [{ head, body }],
+  })
 })
 
 // تغيير الترتيب أو إظهار التفاصيل بعد عرض السجل يحدّثه فوراً

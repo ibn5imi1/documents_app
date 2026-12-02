@@ -1,3 +1,4 @@
+// journalReport
 import { state, DEPARTMENTS } from "../../core/state.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
@@ -7,6 +8,7 @@ import { createMultiSelect } from "../../core/multiSelect.js";
 import { navigate } from "../../core/nav.js";
 import { createLoader, createRowRenderer } from "../../core/loader.js";
 import { showToast } from "../../core/toast.js";
+import { exportToExcel } from "../../core/excelExport.js";
 import journal, {
   STORE_KEY,
   numbering,
@@ -55,6 +57,7 @@ el.innerHTML = `
     <div class="filter-actions">
       <button class="btn btn-primary r-show" type="button">عرض</button>
       <button class="btn btn-light r-clear" type="button">مسح</button>
+      <button class="btn btn-light r-export no-print" type="button">تصدير Excel</button>
     </div>
   </div>
   <p class="filter-hint">
@@ -106,6 +109,8 @@ $(".host-to", el).appendChild(toField.el);
 let mode = "normal"; // normal | cancelled
 let searched = false;
 let errorTimer = null;
+let shownDocs = []; // المستندات المعروضة حالياً (للتصدير)
+let lastPeriod = ""; // نص الفترة في آخر كشف (للتصدير)
 
 // اختيار الأنواع المطلوبة (متعدد)
 const typesPicker = createMultiSelect({
@@ -257,6 +262,10 @@ function search() {
 
   sortDocs(docs, $(".r-sort", el).value);
 
+  shownDocs = docs;
+  lastPeriod = ignoreDates
+    ? ""
+    : `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`;
   searched = true;
   renderTable(docs);
 }
@@ -388,6 +397,7 @@ function clearFilters() {
   syncKeyUI();
   showError("");
   searched = false;
+  shownDocs = [];
   drawRows([], buildRow);
   $(".count", el).textContent = "";
   showEmpty(
@@ -400,6 +410,54 @@ $(".r-show", el).addEventListener("click", search);
 $(".r-clear", el).addEventListener("click", clearFilters);
 $(".r-value", el).addEventListener("keydown", (e) => {
   if (e.key === "Enter") search();
+});
+
+// تصدير الكشف المعروض إلى Excel
+$(".r-export", el).addEventListener("click", () => {
+  if (!searched || !shownDocs.length)
+    return showError("اعرض الكشف أولاً (لا توجد بيانات للتصدير)");
+
+  const kind = mode === "cancelled" ? " — المستندات البطالة" : "";
+  exportToExcel({
+    fileName: `كشف مستند قيد${kind}`,
+    sheetName: "كشف مستند قيد",
+    title: `كشف مستند قيد${kind}`,
+    notes: [
+      `القسم: ${DEPARTMENTS[state.dept]}`,
+      lastPeriod,
+      $(".count", el).textContent,
+    ].filter(Boolean),
+    widths: [6, 14, 22, 14, 14, 14, 12, 14, 16, 50],
+    freezeHeader: true,
+    tables: [
+      {
+        head: [
+          "#",
+          "رقم المستند",
+          "النوع",
+          "التاريخ",
+          "رقم السند",
+          "تاريخ السند",
+          "العملة",
+          "رقم اليومية",
+          "المبلغ",
+          "البيان",
+        ],
+        body: shownDocs.map((d, i) => [
+          i + 1,
+          d.number,
+          d.type ?? "",
+          formatDate(d.date),
+          d.bondNumber ?? "",
+          formatDate(d.bondDate),
+          d.currency ?? "",
+          d.journalNumber ?? "",
+          Number(d.totalDebit) || 0,
+          d.statement ?? "",
+        ]),
+      },
+    ],
+  });
 });
 
 // تغيير طريقة الكشف، أو كتابة قيمة: نحدّث الحقول وحالة التاريخ
