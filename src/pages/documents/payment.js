@@ -1,5 +1,7 @@
+// payment.js - صفحة مستند صرف
 import { state, DEPARTMENTS, CURRENCIES } from "../../core/state.js";
 import { fillCurrencySelect } from '../../core/lists.js'
+import { signersHTML, createSigners } from '../../core/signers.js'
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
 import { todayISO } from "../../core/dates.js";
@@ -55,10 +57,7 @@ el.innerHTML = `
     <label class="field"><span>رقم اليومية</span>
       <input class="f-journal" type="text" autocomplete="off" /></label>
 
-    <label class="field span-2"><span>المحاسب</span>
-      <input class="f-accountant" type="text" autocomplete="off" /></label>
-    <label class="field span-2"><span>المدير</span>
-      <input class="f-manager" type="text" autocomplete="off" /></label>
+    ${signersHTML()}
 
     <label class="field span-4"><span>البيان</span>
       <textarea class="f-statement"></textarea></label>
@@ -114,6 +113,7 @@ $(".host-cheque-date", el).appendChild(chequeDate.el);
 
 // قائمة العملات: تُؤخذ من «إضافات ← عملة جديدة»
 const currencySelect = $('.f-currency', el)
+const signers = createSigners(el)
 fillCurrencySelect(currencySelect)
 window.addEventListener('settings-changed', () => fillCurrencySelect(currencySelect))
 
@@ -282,7 +282,6 @@ function resetForm() {
     ".f-beneficiary",
     ".f-cheque-number",
     ".f-journal",
-    ".f-manager",
     ".f-statement",
   ]) {
     $(cls, el).value = "";
@@ -292,8 +291,8 @@ function resetForm() {
   chequeDate.setValue("");
   fillCurrencySelect(currencySelect, '');
   $(".f-cancelled", el).checked = false;
-  $('.f-accountant', el).value = '' // فارغ: يكتب المحاسب اسمه
-  
+  signers.clear()
+
   tbody.replaceChildren();
   addLine();
   addLine();
@@ -317,8 +316,7 @@ function loadForEdit(doc) {
   chequeDate.setValue(doc.chequeDate ?? "");
   fillCurrencySelect(currencySelect, doc.currency ?? '');
   $(".f-journal", el).value = doc.journalNumber ?? "";
-  $(".f-accountant", el).value = doc.accountant ?? "";
-  $(".f-manager", el).value = doc.manager ?? "";
+  signers.set(doc.signers);
   $(".f-statement", el).value = doc.statement ?? "";
   $(".f-cancelled", el).checked = Boolean(doc.cancelled);
 
@@ -448,8 +446,7 @@ function save() {
     chequeDate: chequeDate.getValue(),
     currency: $(".f-currency", el).value,
     journalNumber: toLatin($(".f-journal", el).value).trim(),
-    accountant: $(".f-accountant", el).value.trim(),
-    manager: $(".f-manager", el).value.trim(),
+    signers: signers.get(),
     statement: $(".f-statement", el).value.trim(),
     cancelled,
     lines,

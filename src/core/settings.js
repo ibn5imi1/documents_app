@@ -5,6 +5,8 @@ import {
     BUILT_IN_CURRENCIES,
     ENTRY_TYPES,
     BUILT_IN_ENTRY_TYPES,
+    POSITIONS,
+    BUILT_IN_POSITIONS,
 } from './state.js'
 import { loadRows, saveRows, scopeHasData } from './storage.js'
 import { normalize } from './utils.js'
@@ -14,6 +16,7 @@ const STORE = {
     currencies: 'setting-currencies',
     departments: 'setting-departments',
     entryTypes: 'setting-entry-types',
+    positions: 'setting-positions',
 }
 
 export const getItems = (kind) => loadRows(STORE[kind], 'all')
@@ -25,6 +28,7 @@ function reservedNames(kind) {
     if (kind === 'currencies') return BUILT_IN_CURRENCIES
     if (kind === 'departments') return [DEPARTMENTS.all]
     if (kind === 'entryTypes') return BUILT_IN_ENTRY_TYPES
+    if (kind === 'positions') return BUILT_IN_POSITIONS
     return []
 }
 
@@ -56,6 +60,13 @@ export function applySettings() {
         ENTRY_TYPES.length,
         ...BUILT_IN_ENTRY_TYPES,
         ...getItems('entryTypes').map((item) => item.name)
+    )
+
+    POSITIONS.splice(
+        0,
+        POSITIONS.length,
+        ...BUILT_IN_POSITIONS,
+        ...getItems('positions').map((item) => item.name)
     )
 
     // إذا حُذف القسم الحالي نرجع إلى «الكل»

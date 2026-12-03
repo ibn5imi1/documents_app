@@ -25,6 +25,7 @@ import monthlyBalances from "./pages/balance/monthlyBalances.js";
 import monthlyTotals from "./pages/balance/monthlyTotals.js";
 import trialAnnualBefore from "./pages/balance/annualBeforeClosing.js";
 import trialAnnualAfter from "./pages/balance/annualAfterClosing.js";
+import addPosition from './pages/settings/positions.js'
 
 const PAGES = [
   accounts,
@@ -44,6 +45,7 @@ const PAGES = [
   addCurrency,
   addDepartment,
   addEntryType,
+  addPosition
 ];
 
 // ===== مؤقت للتجربة، لاحقاً يُستبدل بقاعدة البيانات =====

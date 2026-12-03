@@ -53,7 +53,8 @@ src/
 │   ├── lists.js             ← (تعبئة قوائم العملة والنوع)
 │   ├── listPage.js          ←  (قالب صفحة إضافة)
 │   ├── dropdown.js          ←  (تغيير ستايل سكرول بار)
-│   ├── navClick.js          ←  (   )
+│   ├── navClick.js          ←  (  الضغط على نافبار )
+│   ├── signers.js           ←  ( حقول المناصب)
 │   └── confirm.js           ← (نافذة تأكيد الحذف)
 └── pages/
 │    ├── documents/           ← مجلد قائمة "مستندات"
@@ -72,9 +73,10 @@ src/
 │    │    ├── accounts.txt     ← بياناته الافتراضية
 │    │    └── costcenters.js   ← مراكز التكلفة
 │    └── settings /  مجلد الاعدادات
-│    │     ├── currencies.js
-│    │      ├── departments.js
-│    │      └── entryTypes.js
+│    │     ├── currencies.js ← الاعدات لاضافة عملة
+│    │     ├── departments.js ← الاعدات لاضافة قسم
+│    │     ├── positions.js ← الاعدات لاضافة منصب
+│    │     └── entryTypes.js ← الاعدات لاضافة نوع قيد
 │    └── balance
 │          ├── annualBeforeClosing.js ← جديد (الميزان السنوي قبل الغلق) 
 │          ├── monthly.js  ← جديد (مؤقت)

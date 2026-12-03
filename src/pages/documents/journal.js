@@ -1,5 +1,7 @@
+// journal.js - صفحة مستند قيد يومية
 import { state, DEPARTMENTS, ENTRY_TYPES, OPENING_TYPE } from '../../core/state.js'
 import { fillCurrencySelect, fillTypeSelect } from '../../core/lists.js'
+import { signersHTML, createSigners } from '../../core/signers.js'
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin, compareNumbers } from "../../core/utils.js";
 import { todayISO } from "../../core/dates.js";
@@ -63,10 +65,7 @@ el.innerHTML = `
     <label class="field"><span>رقم اليومية</span>
       <input class="f-journal" type="text" autocomplete="off" /></label>
 
-    <label class="field span-2"><span>المحاسب</span>
-      <input class="f-accountant" type="text" autocomplete="off" /></label>
-    <label class="field span-2"><span>المدير</span>
-      <input class="f-manager" type="text" autocomplete="off" /></label>
+    ${signersHTML()}
 
     <label class="field span-4"><span>البيان</span>
       <textarea class="f-statement"></textarea></label>
@@ -124,6 +123,7 @@ $(".host-bond-date", el).appendChild(bondDate.el);
 // قائمتا النوع والعملة: تُؤخذان من «إضافات»
 const typeSelect = $('.f-type', el)
 const currencySelect = $('.f-currency', el)
+const signers = createSigners(el)
 fillTypeSelect(typeSelect)
 fillCurrencySelect(currencySelect)
 window.addEventListener('settings-changed', () => {
@@ -329,7 +329,6 @@ function resetForm() {
   for (const cls of [
     ".f-bond-number",
     ".f-journal",
-    ".f-manager",
     ".f-statement",
   ]) {
     $(cls, el).value = "";
@@ -340,7 +339,7 @@ function resetForm() {
   bondDate.setValue("");
   fillCurrencySelect(currencySelect, '')
   $(".f-cancelled", el).checked = false;
-  $(".f-accountant", el).value = state.user?.name ?? ""; // يمكن تغييره
+  signers.clear()
   applyOpeningRule(); // أول مستند (رقم 1) يصبح قيداً افتتاحياً بتاريخ 1/1
 
   tbody.replaceChildren();
@@ -367,8 +366,7 @@ function loadForEdit(doc) {
   bondDate.setValue(doc.bondDate ?? "");
   fillCurrencySelect(currencySelect, doc.currency ?? '')
   $(".f-journal", el).value = doc.journalNumber ?? "";
-  $(".f-accountant", el).value = doc.accountant ?? "";
-  $(".f-manager", el).value = doc.manager ?? "";
+  signers.set(doc.signers);
   $(".f-statement", el).value = doc.statement ?? "";
   $(".f-cancelled", el).checked = Boolean(doc.cancelled);
   applyOpeningRule();
@@ -524,8 +522,7 @@ function save() {
     statement: $(".f-statement", el).value.trim(),
     currency: $(".f-currency", el).value,
     journalNumber: toLatin($(".f-journal", el).value).trim(),
-    accountant: $(".f-accountant", el).value.trim(),
-    manager: $(".f-manager", el).value.trim(),
+    signers: signers.get(),
     cancelled,
     lines,
     totalDebit: debit / 1000,

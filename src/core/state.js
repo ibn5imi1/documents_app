@@ -28,6 +28,11 @@ export const CLOSING_TYPES = [
 // الأساسية + المضافة من «إضافات ← نوع قيد جديد»
 export const ENTRY_TYPES = [...BUILT_IN_ENTRY_TYPES]
 
+// المناصب (خانات التوقيع في مستند الصرف ومستند القيد):
+// «المحاسب» أساسي، وبقية المناصب تُضاف من «إضافات ← منصب جديد»
+export const BUILT_IN_POSITIONS = ['المحاسب']
+export const POSITIONS = [...BUILT_IN_POSITIONS]
+
 export const state = {
     dept: 'all', // القسم الحالي
     user: null, // المستخدم الحالي { username, name }
