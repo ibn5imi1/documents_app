@@ -29,6 +29,9 @@ const toMilli = (text) => {
 }
 const fmtMilli = (m) => (m / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 })
 
+// IBAN: أحرف لاتينية كبيرة وأرقام فقط، بلا مسافات أو رموز
+const cleanIban = (text) => toLatin(text).toUpperCase().replace(/[^A-Z0-9]/g, '')
+
 /* ================== بناء الصفحة ================== */
 const el = document.createElement('section')
 el.id = 'page-receipt'
@@ -65,12 +68,18 @@ el.innerHTML = `
       <div class="method-row">
         <label><input class="m-cash" type="checkbox" /> نقد (من الصندوق)</label>
         <label><input class="m-cheque" type="checkbox" /> صك</label>
+        <label><input class="m-transfer" type="checkbox" /> حوالة</label>
       </div>
     </div>
 
     <!-- يظهر فقط عند اختيار صك -->
     <label class="field span-2 field-cheque hidden"><span>رقم الصك <em class="req">*</em></span>
       <input class="f-cheque" type="text" autocomplete="off" /></label>
+
+    <!-- يظهر فقط عند اختيار حوالة -->
+    <label class="field span-2 field-iban hidden"><span>رقم IBAN <em class="req">*</em></span>
+      <input class="f-iban" type="text" dir="ltr" autocomplete="off" spellcheck="false"
+             placeholder="IQ00XXXX000000000000000" /></label>
   </div>
 
   <div class="lines-wrap">
@@ -101,6 +110,7 @@ el.innerHTML = `
     <p>المبلغ كتابة: <strong class="rt-words"></strong></p>
     <p>من السيد <strong class="rt-name"></strong></p>
     <p class="rt-cheque-line hidden">رقم الصك: <strong class="rt-cheque"></strong></p>
+    <p class="rt-iban-line hidden">رقم IBAN: <strong class="rt-iban" dir="ltr"></strong></p>
     <p>أمين الصندوق: <strong class="rt-cashier"></strong></p>
   </div>
 
@@ -117,7 +127,7 @@ let formDept = null
 let editingId = null // null = وصل جديد
 let editingScope = null // القسم الذي حُفظ فيه الوصل الجاري تعديله
 let numberTouched = false // هل غيّر المستخدم رقم الوصل بيده؟
-let method = null // 'cash' | 'cheque' | null
+let method = null // 'cash' | 'cheque' | 'transfer' | null
 let methodTouched = false // هل اختار المستخدم الطريقة بيده؟
 let messageTimer = null
 
@@ -146,12 +156,15 @@ function refreshAccounts() {
   accountMap = new Map(loadRows(ACCOUNTS_STORE, 'all').map((r) => [r.number, r.name]))
 }
 
-/* ================== طريقة القبض (نقد / صك) ================== */
+/* ================== طريقة القبض (نقد / صك / حوالة) ================== */
 function setMethod(next) {
   method = next
   $('.m-cash', el).checked = next === 'cash'
   $('.m-cheque', el).checked = next === 'cheque'
+  $('.m-transfer', el).checked = next === 'transfer'
   $('.field-cheque', el).classList.toggle('hidden', next !== 'cheque')
+  $('.field-iban', el).classList.toggle('hidden', next !== 'transfer')
+  updateReceiptText()
 }
 
 // أول حساب يُدخل يحدد الطريقة تلقائياً (صندوق = نقد، غير ذلك = صك)،
@@ -168,7 +181,7 @@ function autoMethodFromFirstAccount() {
   }
 }
 
-// علامتان: نقد أو صك (لا يجتمعان)
+// ثلاث علامات: نقد أو صك أو حوالة (لا تجتمع)
 $('.m-cash', el).addEventListener('change', (e) => {
   methodTouched = true
   setMethod(e.target.checked ? 'cash' : null)
@@ -177,6 +190,11 @@ $('.m-cash', el).addEventListener('change', (e) => {
 $('.m-cheque', el).addEventListener('change', (e) => {
   methodTouched = true
   setMethod(e.target.checked ? 'cheque' : null)
+  refreshLines()
+})
+$('.m-transfer', el).addEventListener('change', (e) => {
+  methodTouched = true
+  setMethod(e.target.checked ? 'transfer' : null)
   refreshLines()
 })
 
@@ -221,9 +239,9 @@ function updateLine(tr) {
   nameEl.classList.remove('missing')
 
   const cash = isCashName(name)
-  kindEl.textContent = cash ? 'نقد' : 'صك'
+  kindEl.textContent = cash ? 'نقد' : method === 'transfer' ? 'حوالة' : 'صك'
 
-  // مخالفة: طريقة النقد لا تقبل إلا حسابات الصندوق، وطريقة الصك لا تقبل حسابات الصندوق
+  // مخالفة: طريقة النقد لا تقبل إلا حسابات الصندوق، والصك والحوالة لا يقبلان حسابات الصندوق
   const mismatch = method !== null && (method === 'cash') !== cash
   tr.classList.toggle('mismatch', mismatch)
   kindEl.classList.toggle('bad', mismatch)
@@ -244,7 +262,8 @@ function refreshLines() {
   } else if (method === 'cash') {
     note.textContent = 'طريقة النقد: يجب أن يحتوي اسم كل حساب على كلمة «صندوق».'
   } else {
-    note.textContent = 'طريقة الصك: لا يجوز استعمال حسابات الصندوق (الصندوق يعني نقداً).'
+    const word = method === 'transfer' ? 'الحوالة' : 'الصك'
+    note.textContent = `طريقة ${word}: لا يجوز استعمال حسابات الصندوق (الصندوق يعني نقداً).`
   }
 
   updateTotals()
@@ -290,6 +309,11 @@ function updateReceiptText(total = null) {
   $('.rt-cheque-line', el).classList.toggle('hidden', !(method === 'cheque' && cheque))
   $('.rt-cheque', el).textContent = cheque
 
+  // رقم IBAN: يظهر إذا كانت الطريقة حوالة وأُدخل الرقم
+  const iban = cleanIban($('.f-iban', el).value)
+  $('.rt-iban-line', el).classList.toggle('hidden', !(method === 'transfer' && iban))
+  $('.rt-iban', el).textContent = iban
+
   // أمين الصندوق: في آخر النص
   $('.rt-cashier', el).textContent = $('.f-cashier', el).value.trim() || '........'
 }
@@ -298,6 +322,10 @@ $('.f-currency', el).addEventListener('change', () => updateReceiptText())
 $('.f-receiver', el).addEventListener('input', () => updateReceiptText())
 $('.f-words', el).addEventListener('input', () => updateReceiptText())
 $('.f-cheque', el).addEventListener('input', () => updateReceiptText())
+$('.f-iban', el).addEventListener('input', (e) => {
+  e.target.value = cleanIban(e.target.value)
+  updateReceiptText()
+})
 $('.f-cashier', el).addEventListener('input', () => updateReceiptText())
 
 tbody.addEventListener('input', (e) => {
@@ -377,6 +405,7 @@ function resetForm() {
   $('.f-cashier', el).value = ''
   $('.f-words', el).value = ''
   $('.f-cheque', el).value = ''
+  $('.f-iban', el).value = ''
   $('.f-dept', el).value = deptLabel()
 
   tbody.replaceChildren()
@@ -402,6 +431,7 @@ function loadForEdit(doc) {
   $('.f-cashier', el).value = doc.cashierName ?? ''
   $('.f-words', el).value = doc.amountWords ?? ''
   $('.f-cheque', el).value = doc.chequeNumber ?? ''
+  $('.f-iban', el).value = doc.ibanNumber ?? ''
 
   // الطريقة المحفوظة تبقى كما هي (لا يغيّرها الاكتشاف التلقائي)
   methodTouched = true
@@ -450,14 +480,25 @@ function save() {
     return message(`رقم الوصل ${number} موجود مسبقاً، اكتب رقماً آخر`)
   }
 
-  // طريقة القبض: نقد أو صك
-  if (!method) return message('اختر طريقة القبض: نقد (من الصندوق) أو صك')
+  // طريقة القبض: نقد أو صك أو حوالة
+  if (!method) return message('اختر طريقة القبض: نقد (من الصندوق) أو صك أو حوالة')
 
   // الصك: يجب إدخال رقم الصك
   const chequeNumber = toLatin($('.f-cheque', el).value).trim()
   if (method === 'cheque' && !chequeNumber) {
     $('.f-cheque', el).focus()
     return message('أدخل رقم الصك')
+  }
+
+  // الحوالة: يجب إدخال رقم IBAN (أحرف وأرقام، من 15 إلى 34 خانة)
+  const ibanNumber = cleanIban($('.f-iban', el).value)
+  if (method === 'transfer' && !ibanNumber) {
+    $('.f-iban', el).focus()
+    return message('أدخل رقم IBAN')
+  }
+  if (method === 'transfer' && !/^[A-Z0-9]{15,34}$/.test(ibanNumber)) {
+    $('.f-iban', el).focus()
+    return message('رقم IBAN غير صحيح (من 15 إلى 34 خانة من الأحرف والأرقام)')
   }
 
   // ===== أسطر الجدول =====
@@ -487,7 +528,7 @@ function save() {
     if (method === 'cash' && !cash) {
       return message(`السطر ${row}: في النقد يجب أن يحتوي اسم الحساب على كلمة «صندوق»`)
     }
-    if (method === 'cheque' && cash) {
+    if (method !== 'cash' && cash) {
       return message(`السطر ${row}: حساب الصندوق يعني نقداً. اختر «نقد» أو غيّر الحساب`)
     }
 
@@ -504,8 +545,9 @@ function save() {
     receiverName: $('.f-receiver', el).value.trim(), // المستفيد
     cashierName: $('.f-cashier', el).value.trim(), // أمين الصندوق
     amountWords: $('.f-words', el).value.trim(), // المبلغ كتابة
-    method, // cash | cheque
+    method, // cash | cheque | transfer
     chequeNumber: method === 'cheque' ? chequeNumber : '',
+    ibanNumber: method === 'transfer' ? ibanNumber : '',
     lines,
     total: total / 1000,
   }

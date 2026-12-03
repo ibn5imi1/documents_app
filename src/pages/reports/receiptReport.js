@@ -22,6 +22,7 @@ el.innerHTML = `
       <select class="r-key">
         <option value="number">رقم الوصل</option>
         <option value="cheque">رقم الصك</option>
+        <option value="iban">رقم IBAN</option>
         <option value="receiver">المستفيد</option>
         <option value="cashier">أمين الصندوق</option>
         <option value="method">طريقة القبض</option>
@@ -32,6 +33,7 @@ el.innerHTML = `
       <select class="r-method">
         <option value="cash">نقد (من الصندوق)</option>
         <option value="cheque">صك</option>
+        <option value="transfer">حوالة</option>
       </select></label>
     <div class="field"><span>من تاريخ <em class="req">*</em></span>
       <div class="host-from"></div></div>
@@ -76,6 +78,7 @@ el.innerHTML = `
           <th class="c-cashier">أمين الصندوق</th>
           <th class="c-method">الطريقة</th>
           <th class="c-cheque">رقم الصك</th>
+          <th class="c-iban" style="width:240px;min-width:240px;white-space:nowrap">رقم IBAN</th>
           <th class="c-cur">العملة</th>
           <th class="c-amount">المبلغ</th>
           <th class="c-words">المبلغ كتابة</th>
@@ -132,6 +135,14 @@ function cell(text, className) {
   const td = document.createElement("td");
   td.textContent = text ?? "";
   if (className) td.className = className;
+  return td;
+}
+
+// IBAN: سطر واحد من اليسار إلى اليمين، بعرض يكفي الرقم كاملاً
+function ibanCell(text) {
+  const td = cell(text, "c-iban");
+  td.style.cssText = "width:240px;min-width:240px;white-space:nowrap;direction:ltr;text-align:center;overflow:hidden;text-overflow:ellipsis";
+  if (text) td.title = text;
   return td;
 }
 
@@ -244,8 +255,9 @@ function search() {
       docs = docs.filter((d) => normalize(d[field] ?? '').includes(term))
     } else {
       // رقم الوصل أو رقم الصك: مطابقة تامة
-      const field = key === "cheque" ? "chequeNumber" : "number";
-      docs = docs.filter((d) => String(d[field] ?? "").trim() === value);
+      const field = key === "cheque" ? "chequeNumber" : key === "iban" ? "ibanNumber" : "number";
+      const wanted = key === "iban" ? value.toUpperCase().replace(/\s/g, "") : value;
+      docs = docs.filter((d) => String(d[field] ?? "").trim() === wanted);
     }
   } else {
     // الكشف بالفترة
@@ -273,11 +285,13 @@ function summaryOf(docs) {
       total: 0,
       cash: 0,
       cheque: 0,
+      transfer: 0,
     };
     const total = toMilli(doc.total);
     stats.count += 1;
     stats.total += total;
-    stats[doc.method === "cheque" ? "cheque" : "cash"] += total;
+    const kind = doc.method === "cheque" || doc.method === "transfer" ? doc.method : "cash";
+    stats[kind] += total;
     byCurrency.set(doc.currency, stats);
   }
   return byCurrency;
@@ -299,22 +313,27 @@ function renderSummary(docs) {
       <div class="sc-row sc-main"><span>إجمالي المقبوض</span><strong class="sc-total"></strong></div>
       <div class="sc-row"><span>نقداً</span><strong class="sc-cash"></strong></div>
       <div class="sc-row"><span>بصكوك</span><strong class="sc-cheque"></strong></div>
+      <div class="sc-row"><span>بحوالات</span><strong class="sc-transfer"></strong></div>
     `;
     $(".sc-title", card).textContent = currency || "بدون عملة";
     $(".sc-count", card).textContent = stats.count;
     $(".sc-total", card).textContent = fmtMilli(stats.total);
     $(".sc-cash", card).textContent = fmtMilli(stats.cash);
     $(".sc-cheque", card).textContent = fmtMilli(stats.cheque);
+    $(".sc-transfer", card).textContent = fmtMilli(stats.transfer);
     box.append(card);
   }
 }
 
 /* ================== الجدول ================== */
+const METHOD_LABEL = { cash: "نقد", cheque: "صك", transfer: "حوالة" };
+const methodLabel = (method) => METHOD_LABEL[method] ?? "نقد";
+
 function methodCell(method) {
   const td = document.createElement("td");
   const badge = document.createElement("span");
-  badge.className = `method-badge ${method === "cheque" ? "cheque" : "cash"}`;
-  badge.textContent = method === "cheque" ? "صك" : "نقد";
+  badge.className = `method-badge ${method in METHOD_LABEL ? method : "cash"}`;
+  badge.textContent = methodLabel(method);
   td.append(badge);
   return td;
 }
@@ -341,6 +360,7 @@ function buildRow(doc, index) {
     cell(doc.cashierName),
     methodCell(doc.method),
     cell(doc.chequeNumber),
+    ibanCell(doc.ibanNumber),
     cell(doc.currency),
     cell(fmtAmount(doc.total)),
   );
@@ -486,6 +506,7 @@ $(".r-export", el).addEventListener("click", () => {
     s.total / 1000,
     s.cash / 1000,
     s.cheque / 1000,
+    s.transfer / 1000,
   ]);
 
   exportToExcel({
@@ -497,11 +518,11 @@ $(".r-export", el).addEventListener("click", () => {
       lastPeriod,
       $(".count", el).textContent,
     ].filter(Boolean),
-    widths: [6, 12, 14, 24, 24, 10, 14, 12, 16, 40, 45],
+    widths: [6, 12, 14, 24, 24, 10, 14, 28, 12, 16, 40, 45],
     tables: [
       {
         title: "ملخص المقبوضات",
-        head: ["العملة", "عدد الوصولات", "إجمالي المقبوض", "نقداً", "بصكوك"],
+        head: ["العملة", "عدد الوصولات", "إجمالي المقبوض", "نقداً", "بصكوك", "بحوالات"],
         body: summary,
       },
       {
@@ -513,6 +534,7 @@ $(".r-export", el).addEventListener("click", () => {
           "أمين الصندوق",
           "الطريقة",
           "رقم الصك",
+          "رقم IBAN",
           "العملة",
           "المبلغ",
           "المبلغ كتابة",
@@ -524,8 +546,9 @@ $(".r-export", el).addEventListener("click", () => {
           formatDate(d.date),
           d.receiverName ?? "",
           d.cashierName ?? "",
-          d.method === "cheque" ? "صك" : "نقد",
+          methodLabel(d.method),
           d.chequeNumber ?? "",
+          d.ibanNumber ?? "",
           d.currency ?? "",
           Number(d.total) || 0,
           d.amountWords ?? "",
