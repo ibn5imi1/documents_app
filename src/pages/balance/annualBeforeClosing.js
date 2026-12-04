@@ -35,7 +35,7 @@ el.innerHTML = `
   <p class="filter-hint">
     الأرصدة الافتتاحية من القيد الافتتاحي لتلك السنة. مجموع الحركة السنوية تشمل مستندات الصرف وقيود اليومية
     (عدا القيد الافتتاحي وقيود الغلق). أرصدة الحركة السنوية هو الفرق بين مدين الحركة ودائنها،
-    ويوضع في الجهة الأكبر. والأرصدة النهائية = الافتتاحي + أرصدة الحركة السنوية.
+    ويوضع في الجهة الأكبر. والأرصدة النهائية = (الافتتاحي + أرصدة الحركة السنوية) مدين ناقص دائن، ويوضع الفرق في الجهة الأكبر.
     والمستندات البطالة لا تدخل.
   </p>
   <p class="start-hint"></p>
@@ -176,6 +176,12 @@ function computeBalances(year) {
             const bd = net > 0 ? net : 0
             const bc = net < 0 ? -net : 0
 
+            // الأرصدة النهائية: (الافتتاحي + أرصدة الحركة) مدين ودائن، ثم الكبير ناقص الصغير
+            // يوضع في جهة الكبير والجهة الأخرى 0
+            const finalNet = r.od + bd - (r.oc + bc)
+            const fd = finalNet > 0 ? finalNet : 0
+            const fc = finalNet < 0 ? -finalNet : 0
+
             return {
                 number: r.number,
                 name: names.get(r.number) ?? (r.fallback || r.number),
@@ -185,9 +191,8 @@ function computeBalances(year) {
                 mc: r.mc,
                 bd,
                 bc,
-                // الأرصدة النهائية: الافتتاحي + مجموع أرصدة الحركة السنوية (كل جهة مع نظيرتها)
-                fd: r.od + bd,
-                fc: r.oc + bc,
+                fd,
+                fc,
             }
         })
         .sort((a, b) => compareNumbers(a.number, b.number))
