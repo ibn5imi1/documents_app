@@ -26,6 +26,7 @@ import monthlyTotals from "./pages/balance/monthlyTotals.js";
 import trialAnnualBefore from "./pages/balance/annualBeforeClosing.js";
 import trialAnnualAfter from "./pages/balance/annualAfterClosing.js";
 import addPosition from './pages/settings/positions.js'
+import { attachPrintButtons } from "./core/printDesigner.js";
 
 const PAGES = [
   accounts,
@@ -45,8 +46,11 @@ const PAGES = [
   addCurrency,
   addDepartment,
   addEntryType,
-  addPosition
+  addPosition,
 ];
+
+// خاص للطباعة: يربط كل صفحة بزر الطباعة الخاص بها (إن وُجد)
+attachPrintButtons(PAGES);
 
 // ===== مؤقت للتجربة، لاحقاً يُستبدل بقاعدة البيانات =====
 // name = اسم المحاسب الذي يظهر مسبقاً في المستندات

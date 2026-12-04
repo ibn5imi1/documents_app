@@ -17,7 +17,9 @@ src/
     │   ├── select.css
     │   ├── multi-select.css
     │   ├── checkbox.css
-    │   └── print.css 
+    │   ├── print.css 
+    │   ├── printSheet.css
+    │   ├── printDesigner.css
     │   └── dropdown.css
     └── pages/                 ← لكل صفحة
         ├── login.css
@@ -55,6 +57,7 @@ src/
 │   ├── dropdown.js          ←  (تغيير ستايل سكرول بار)
 │   ├── navClick.js          ←  (  الضغط على نافبار )
 │   ├── signers.js           ←  ( حقول المناصب)
+│   ├── printDesigner.js     ←  ( تصميم الطباعة )
 │   └── confirm.js           ← (نافذة تأكيد الحذف)
 └── pages/
 │    ├── documents/           ← مجلد قائمة "مستندات"

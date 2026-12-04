@@ -1,0 +1,1400 @@
+// مصمم الطباعة: معاينة + تصميم الترويسة والتذييل + حفظ التصاميم وإعادة استعمالها
+import '../styles/shared/printSheet.css'
+import '../styles/shared/printDesigner.css'
+import sheetCss from '../styles/shared/printSheet.css?inline'
+import { state, DEPARTMENTS } from './state.js'
+import { loadRows, saveRows } from './storage.js'
+import { showToast } from './toast.js'
+
+const STORE = 'print-templates' // التصاميم المحفوظة (عامة لكل الكشوف)
+const LAST_KEY = 'print-last-template' // آخر تصميم استُعمل
+const MM = 96 / 25.4 // بكسل لكل مليمتر
+
+const PAPERS = { A4: [210, 297], A3: [297, 420], A5: [148, 210], Letter: [215.9, 279.4] }
+const FONTS = [
+    'Tahoma',
+    'Arial',
+    'Segoe UI',
+    'Times New Roman',
+    'Traditional Arabic',
+    'Simplified Arabic',
+    'Courier New',
+]
+const MIN = { w: 3, h: 3, size: 4, thick: 0.1 } // أقل قيم مقبولة أثناء الكتابة
+
+/* ================== أدوات ================== */
+const uid = () => Math.random().toString(36).slice(2, 9)
+const clone = (obj) => JSON.parse(JSON.stringify(obj))
+const round = (n) => Math.round(n * 10) / 10
+const num = (value, fallback = 0) => {
+    const n = parseFloat(String(value).replace(',', '.'))
+    return Number.isFinite(n) ? n : fallback
+}
+const esc = (text) =>
+    String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const options = (list) => list.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')
+
+const pageSize = (tpl) => {
+    const [w, h] = PAPERS[tpl.paper] ?? PAPERS.A4
+    return tpl.orientation === 'landscape' ? [h, w] : [w, h]
+}
+const contentWidth = (tpl) => pageSize(tpl)[0] - 2 * tpl.margin
+
+/* ================== التصميم الافتراضي والتخزين ================== */
+const textItem = (extra) => ({
+    id: uid(),
+    zone: 'header',
+    type: 'text',
+    x: 0,
+    y: 0,
+    w: 190,
+    text: '',
+    font: 'Tahoma',
+    size: 11,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+    align: 'center',
+    ...extra,
+})
+
+function defaultTemplate() {
+    return {
+        id: 'default',
+        name: 'التصميم الافتراضي',
+        paper: 'A4',
+        orientation: 'portrait',
+        margin: 10,
+        headerH: 36,
+        footerH: 12,
+        table: { fontSize: 9, headBg: '#e8eef7', headColor: '#111111', border: '#888888', zebra: true, wide: 'split', repeat: 0 },
+        items: [
+            textItem({ y: 3, size: 16, bold: true, text: '{العنوان}' }),
+            textItem({ y: 13, size: 11, text: 'القسم: {القسم}' }),
+            textItem({ y: 20, size: 9, color: '#444444', text: '{الملاحظة}' }),
+            { id: uid(), zone: 'header', type: 'line', x: 0, y: 32, w: 190, thick: 0.5, color: '#000000' },
+            textItem({ zone: 'footer', y: 4, size: 9, color: '#444444', text: 'تاريخ الطباعة: {التاريخ}' }),
+        ],
+    }
+}
+
+// يكمل أي حقول ناقصة في تصميم محفوظ
+function normalize(tpl) {
+    const base = defaultTemplate()
+    return {
+        ...base,
+        ...tpl,
+        table: { ...base.table, ...(tpl.table ?? {}) },
+        items: Array.isArray(tpl.items) ? tpl.items : [],
+    }
+}
+
+const readSaved = () => {
+    try {
+        return loadRows(STORE, 'all')
+    } catch {
+        return []
+    }
+}
+
+function allTemplates() {
+    const saved = readSaved()
+    const hasDefault = saved.some((t) => t.id === 'default')
+    const list = hasDefault ? saved : [defaultTemplate(), ...saved]
+    return [...list.filter((t) => t.id === 'default'), ...list.filter((t) => t.id !== 'default')]
+}
+
+function writeSaved(list) {
+    try {
+        saveRows(STORE, 'all', list)
+        return true
+    } catch {
+        showToast('تعذّر الحفظ: مساحة التخزين ممتلئة (جرّب صورة أصغر)', 'delete')
+        return false
+    }
+}
+
+/* ================== المصدر: ما يُطبع من الصفحة ================== */
+function dropActionColumns(table) {
+    const headRows = table.tHead?.rows
+    if (!headRows || headRows.length !== 1) return
+
+    const index = [...headRows[0].cells].findIndex((cell) =>
+        /^\s*(إجراءات|إجراء|خيارات)\s*$/.test(cell.textContent)
+    )
+    if (index < 0) return
+
+    for (const row of table.rows) {
+        let pos = 0
+        for (const cell of [...row.cells]) {
+            const span = cell.colSpan || 1
+            if (index >= pos && index < pos + span) {
+                if (span > 1) cell.colSpan = span - 1
+                else cell.remove()
+                break
+            }
+            pos += span
+        }
+    }
+}
+
+function cleanTable(source) {
+    const table = source.cloneNode(true)
+    table
+        .querySelectorAll('.no-print, .print-spacer, .hidden, colgroup, script, button, .btn')
+        .forEach((node) => node.remove())
+    table.querySelectorAll('[style]').forEach((node) => node.removeAttribute('style'))
+    table.removeAttribute('style')
+    table.removeAttribute('id')
+    dropActionColumns(table)
+    table.className = 'pd-table'
+    return table
+}
+
+// يجمع الجداول الظاهرة الآن في الصفحة + العنوان والملاحظات
+function collectSource(pageEl) {
+    const tables = [...pageEl.querySelectorAll('table')].filter(
+        (table) => table.offsetParent !== null && table.tBodies[0]?.rows.length
+    )
+    if (!tables.length) return null
+
+    const titleEl = pageEl.querySelector('.page-title')?.cloneNode(true)
+    titleEl?.querySelectorAll('.dept-badge').forEach((node) => node.remove())
+
+    const notes = [...pageEl.querySelectorAll('.count, .print-meta')]
+        .filter((node) => node.offsetParent !== null && node.textContent.trim())
+        .map((node) => node.textContent.trim().replace(/\s+/g, ' '))
+
+    return {
+        title: titleEl?.textContent.trim() || 'كشف',
+        notes,
+        tables: tables.map(cleanTable),
+    }
+}
+
+/* ================== توزيع الأعمدة على أوراق ================== */
+const COL_CAP = 80 * MM // أقصى عرض نحسبه للعمود الواحد (الأعمدة الأعرض تلتف نصوصها)
+
+// عدد الأعمدة + «الكتل» التي لا تنفصل (العمود مع الأعمدة الفرعية تحته، مثل مدين ودائن)
+function columnInfo(table) {
+    const headRows = table.tHead ? [...table.tHead.rows] : []
+    let first = headRows[0] ?? table.tBodies[0]?.rows[0]
+    if (headRows.length > 1 && headRows[0].cells.length === 1) first = headRows[1]
+    if (!first) return { n: 0, blocks: [] }
+
+    const blocks = []
+    let pos = 0
+    for (const cell of first.cells) {
+        const span = cell.colSpan || 1
+        blocks.push([pos, pos + span])
+        pos += span
+    }
+    return { n: pos, blocks }
+}
+
+// اسم كل عمود (عنوان المجموعة / العنوان الفرعي) لاستعماله في إخفاء الأعمدة وضبط عرضها
+function columnLabels(table) {
+    const { n } = columnInfo(table)
+    const parts = Array.from({ length: n }, () => [])
+    const carry = []
+    for (const row of table.tHead ? table.tHead.rows : []) {
+        let pos = 0
+        for (const cell of row.cells) {
+            while (carry[pos] > 0) pos++
+            const span = cell.colSpan || 1
+            const text = cell.textContent.trim().replace(/\s+/g, ' ')
+            for (let c = pos; c < pos + span && c < n; c++) parts[c].push(text)
+            if ((cell.rowSpan || 1) > 1) for (let c = pos; c < pos + span; c++) carry[c] = cell.rowSpan
+            pos += span
+        }
+        for (let c = 0; c < carry.length; c++) if (carry[c] > 0) carry[c]--
+    }
+
+    const seen = new Map()
+    return parts.map((list, i) => {
+        let label = list.filter((text, k) => text && list.indexOf(text) === k).join(' / ') || `عمود ${i + 1}`
+        const count = (seen.get(label) ?? 0) + 1
+        seen.set(label, count)
+        if (count > 1) label += ` (${count})`
+        return label
+    })
+}
+
+const NUMERIC = /^[+\-−(]?[\d٠-٩][\d٠-٩,٬.٫\s)]*$/
+
+const leafLabel = (label) => String(label).split(' / ').pop()
+const isAmountLabel = (label) => /مدين|دائن|المبلغ|الرصيد/.test(leafLabel(label))
+
+// «مدين» و«دائن» المتجاورتان تُعدّان كتلة واحدة فلا تنفصلان على ورقتين
+function mergeDebitCredit(blocks, labels) {
+    const out = []
+    for (const block of blocks) {
+        const last = out[out.length - 1]
+        const single = (b) => b[1] - b[0] === 1
+        if (last && single(last) && single(block) && leafLabel(labels[last[0]]) === 'مدين' && leafLabel(labels[block[0]]) === 'دائن') {
+            last[1] = block[1]
+        } else {
+            out.push([...block])
+        }
+    }
+    return out
+}
+
+// جدول جديد فيه الأعمدة المطلوبة فقط (بنفس الترتيب)، مع مراعاة colspan وrowspan
+function buildSlice(table, cols) {
+    const out = table.cloneNode(false)
+    for (const section of table.children) {
+        if (!/^(THEAD|TBODY|TFOOT)$/.test(section.tagName)) continue
+        const newSection = section.cloneNode(false)
+        const carry = [] // أعمدة مشغولة بخلية rowspan من صف سابق
+
+        for (const row of section.rows) {
+            const newRow = row.cloneNode(false)
+            let pos = 0
+            for (const cell of row.cells) {
+                while (carry[pos] > 0) pos++
+                const span = cell.colSpan || 1
+                let kept = 0
+                for (let c = pos; c < pos + span; c++) if (cols.has(c)) kept++
+
+                if (kept) {
+                    const copy = cell.cloneNode(true)
+                    copy.colSpan = kept
+                    if (!cols.has(pos)) copy.textContent = '' // الجزء الذي بدأ في ورقة سابقة
+                    newRow.append(copy)
+                }
+                const rowSpan = cell.rowSpan || 1
+                if (rowSpan > 1) for (let c = pos; c < pos + span; c++) carry[c] = rowSpan
+                pos += span
+            }
+            for (let c = 0; c < carry.length; c++) if (carry[c] > 0) carry[c]--
+            newSection.append(newRow)
+        }
+        out.append(newSection)
+    }
+    return out
+}
+
+function makeContext(source) {
+    const now = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    return {
+        title: source.title,
+        dept: DEPARTMENTS[state.dept] ?? '',
+        date: `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`,
+        note: source.notes.join('\n'),
+    }
+}
+
+const fill = (text, ctx) =>
+    String(text ?? '').replace(/\{(العنوان|القسم|التاريخ|الملاحظة)\}/g, (_, key) => {
+        const map = { العنوان: ctx.title, القسم: ctx.dept, التاريخ: ctx.date, الملاحظة: ctx.note }
+        return map[key] ?? ''
+    })
+
+/* ================== الصور ================== */
+// الصورة تُصغَّر قبل حفظها داخل التصميم حتى لا تمتلئ مساحة التخزين
+function readImage(file, maxSide = 600) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = reject
+        reader.onload = () => {
+            const img = new Image()
+            img.onerror = reject
+            img.onload = () => {
+                const k = Math.min(1, maxSide / Math.max(img.width, img.height))
+                const canvas = document.createElement('canvas')
+                canvas.width = Math.max(1, Math.round(img.width * k))
+                canvas.height = Math.max(1, Math.round(img.height * k))
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+                const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png'
+                resolve({ src: canvas.toDataURL(type, 0.9), ratio: canvas.width / canvas.height })
+            }
+            img.src = reader.result
+        }
+        reader.readAsDataURL(file)
+    })
+}
+
+/* ================== النافذة ================== */
+let overlay = null
+
+export function openPrintDesigner({ el }) {
+    if (overlay) return
+    const source = collectSource(el)
+    if (!source) return showToast('اعرض الكشف أولاً (لا توجد بيانات للطباعة)', 'delete')
+    buildDesigner(source)
+}
+
+function buildDesigner(source) {
+    const ctx = makeContext(source)
+
+    let templates = allTemplates()
+    let tpl = null // التصميم الجاري تعديله (نسخة)
+    let selectedId = null
+    let dirty = false
+    let zoomMode = 'fit'
+    let deleteArmed = false
+    let deleteTimer = null
+
+    overlay = document.createElement('div')
+    overlay.className = 'pd-overlay pd-edit'
+    overlay.dir = 'rtl'
+    overlay.innerHTML = `
+    <div class="pd-top">
+      <div class="pd-row">
+        <strong class="pd-title">مصمم الطباعة</strong>
+        <label class="pd-f">التصميم <select class="pd-tpl"></select></label>
+        <label class="pd-f">اسم التصميم <input class="pd-name" type="text" autocomplete="off" /></label>
+        <button class="btn btn-primary pd-save" type="button">حفظ</button>
+        <button class="btn btn-light pd-saveas" type="button">حفظ كتصميم جديد</button>
+        <button class="btn btn-light pd-del" type="button">حذف التصميم</button>
+        <span class="pd-dirty"></span>
+        <span class="pd-spacer"></span>
+        <button class="btn btn-light pd-mode" type="button">معاينة</button>
+        <button class="btn btn-primary pd-print" type="button">طباعة</button>
+        <button class="btn btn-light pd-close" type="button">إغلاق</button>
+      </div>
+      <div class="pd-row">
+        <label class="pd-f">الورق
+          <select data-g="page" data-k="paper">${options(Object.keys(PAPERS).map((p) => [p, p]))}</select></label>
+        <label class="pd-f">الاتجاه
+          <select data-g="page" data-k="orientation">${options([['portrait', 'طولي'], ['landscape', 'عرضي']])}</select></label>
+        <label class="pd-f">الهامش (مم)
+          <input data-g="page" data-k="margin" data-t="num" type="number" min="0" max="40" step="1" /></label>
+        <label class="pd-f">ارتفاع الترويسة (مم)
+          <input data-g="page" data-k="headerH" data-t="num" type="number" min="0" max="150" step="1" /></label>
+        <label class="pd-f">ارتفاع التذييل (مم)
+          <input data-g="page" data-k="footerH" data-t="num" type="number" min="0" max="100" step="1" /></label>
+        <label class="pd-f">التكبير
+          <select class="pd-zoom">${options([['fit', 'ملاءمة'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%']])}</select></label>
+      </div>
+    </div>
+
+    <div class="pd-main">
+      <aside class="pd-side">
+        <div class="pd-box">
+          <h4>إضافة عنصر</h4>
+          <div class="pd-btns">
+            <button class="btn btn-light pd-add-text" type="button">+ نص</button>
+            <button class="btn btn-light pd-add-image" type="button">+ صورة / لوغو</button>
+            <button class="btn btn-light pd-add-line" type="button">+ خط</button>
+          </div>
+          <input class="pd-file" type="file" accept="image/*" hidden />
+          <p class="pd-hint">اسحب العنصر داخل الترويسة أو التذييل لتحريكه، واسحب المربع الأزرق في زاويته لتغيير عرضه.</p>
+        </div>
+        <div class="pd-box pd-props"></div>
+        <div class="pd-box pd-cols"></div>
+        <div class="pd-box">
+          <h4>شكل الجدول</h4>
+          <div class="pd-grid">
+            <label class="pd-pf">حجم الخط (pt)
+              <input data-g="table" data-k="fontSize" data-t="num" type="number" min="5" max="20" step="0.5" /></label>
+            <label class="pd-pf">لون الحدود
+              <input data-g="table" data-k="border" type="color" /></label>
+            <label class="pd-pf">خلفية العنوان
+              <input data-g="table" data-k="headBg" type="color" /></label>
+            <label class="pd-pf">لون نص العنوان
+              <input data-g="table" data-k="headColor" type="color" /></label>
+            <label class="pd-pf pd-ck wide"><input data-g="table" data-k="zebra" data-t="bool" type="checkbox" /> تلوين الصفوف بالتناوب</label>
+            <label class="pd-pf wide">الجدول العريض
+              <select data-g="table" data-k="wide">${options([['split', 'نقل الأعمدة الزائدة إلى ورقة ثانية'], ['shrink', 'تصغيره ليلائم عرض الصفحة']])}</select></label>
+            <label class="pd-pf wide">أعمدة تتكرر في كل ورقة (من البداية)
+              <input data-g="table" data-k="repeat" data-t="num" type="number" min="0" max="5" step="1" /></label>
+          </div>
+        </div>
+      </aside>
+      <div class="pd-stage"><div class="pd-scale"></div></div>
+    </div>
+  `
+    document.body.appendChild(overlay)
+
+    const q = (selector) => overlay.querySelector(selector)
+    const stage = q('.pd-stage')
+    const scaleBox = q('.pd-scale')
+    const propsBox = q('.pd-props')
+    const tplSelect = q('.pd-tpl')
+    const nameInput = q('.pd-name')
+    const fileInput = q('.pd-file')
+
+    /* ---------- الورقة (تُبنى مرة واحدة، والجدول لا يُعاد رسمه) ---------- */
+    const sheet = document.createElement('div')
+    sheet.className = 'pd-sheet'
+    const inner = document.createElement('div')
+    inner.className = 'pd-inner'
+    inner.innerHTML = `
+    <table class="pd-layout">
+      <thead><tr><td><div class="pd-zone pd-header" data-zone="header" data-label="الترويسة"></div></td></tr></thead>
+      <tbody><tr><td class="pd-body"></td></tr></tbody>
+      <tfoot><tr><td><div class="pd-zone pd-footer" data-zone="footer" data-label="التذييل"></div></td></tr></tfoot>
+    </table>
+  `
+    sheet.appendChild(inner)
+    scaleBox.appendChild(sheet)
+
+    const layout = inner.querySelector('.pd-layout')
+    const zones = { header: inner.querySelector('.pd-header'), footer: inner.querySelector('.pd-footer') }
+    const body = inner.querySelector('.pd-body')
+
+    /* ---------- تفضيلات الأعمدة (لكل كشف على حدة، وليست جزءاً من التصميم) ---------- */
+    const PREFS_KEY = `print-cols:${source.title}`
+    let prefs = { hidden: {}, mm: {}, amountMm: 0 }
+    try {
+        const stored = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null')
+        if (stored) prefs = { hidden: stored.hidden ?? {}, mm: stored.mm ?? {}, amountMm: stored.amountMm ?? 0 }
+    } catch {
+        /* لا يهم */
+    }
+    const savePrefs = () => {
+        try {
+            localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+        } catch {
+            /* لا يهم */
+        }
+    }
+
+    // عرض كل عمود (بالبكسل) من عيّنة صفوف، وهل هو عمود أرقام
+    function measureColumns(table, n) {
+        const probe = document.createElement('div')
+        probe.className = 'pd-measure'
+        const copy = table.cloneNode(false)
+        for (const section of table.children) {
+            if (!/^(THEAD|TBODY|TFOOT)$/.test(section.tagName)) continue
+            const part = section.cloneNode(false)
+            const limit = section.tagName === 'TBODY' ? 60 : 20
+                ;[...section.rows].slice(0, limit).forEach((row) => part.append(row.cloneNode(true)))
+            copy.append(part)
+        }
+        probe.append(copy)
+        inner.append(probe)
+
+        const full = [...copy.rows].find(
+            (row) => row.cells.length === n && [...row.cells].every((cell) => cell.colSpan === 1)
+        )
+        let result = null
+        if (full) {
+            const widths = [...full.cells].map((cell) => Math.min(cell.offsetWidth, COL_CAP))
+            const filled = new Array(n).fill(0)
+            const numeric = new Array(n).fill(0)
+            const length = new Array(n).fill(0)
+            for (const row of copy.tBodies[0]?.rows ?? []) {
+                if (row.cells.length !== n) continue
+                    ;[...row.cells].forEach((cell, c) => {
+                        const text = cell.textContent.trim()
+                        if (!text) return
+                        filled[c]++
+                        if (NUMERIC.test(text)) numeric[c]++
+                        length[c] += text.length
+                    })
+            }
+            result = {
+                widths,
+                numeric: filled.map((count, c) => count > 0 && numeric[c] / count >= 0.9),
+                money: filled.map((count, c) => count > 0 && numeric[c] / count >= 0.9 && length[c] / count >= 7),
+            }
+        }
+        probe.remove()
+        return result
+    }
+
+    // أعمدة المبالغ (مدين/دائن...) بعرض واحد متساوي، والبيان وأمثاله أعرض، وما يكتبه المستخدم بالمليمتر هو الأقوى
+    function columnWeights(measured, labels) {
+        const { widths, numeric, money } = measured
+        // عمود مبالغ: اسمه مدين/دائن/المبلغ/الرصيد، أو أرقام طويلة بفواصل (وليس رقم مستند أو صك)
+        const amount = widths.map((_, c) => isAmountLabel(labels[c]) || (numeric[c] && money[c]))
+        const autoAmount = Math.max(24 * MM, ...widths.filter((_, c) => amount[c]))
+        const amountWidth = prefs.amountMm > 0 ? prefs.amountMm * MM : autoAmount
+
+        const weights = []
+        const fixed = []
+        widths.forEach((natural, c) => {
+            const custom = prefs.mm[labels[c]]
+            if (custom > 0) {
+                weights.push(custom * MM)
+                fixed.push(true)
+            } else if (amount[c]) {
+                weights.push(amountWidth)
+                fixed.push(true)
+            } else if (/البيان|الشرح|التفاصيل|الملاحظات/.test(labels[c]) || natural >= COL_CAP * 0.6) {
+                weights.push(Math.min(Math.max(natural, autoAmount * 2.2), COL_CAP * 1.6))
+                fixed.push(false)
+            } else {
+                weights.push(natural)
+                fixed.push(false)
+            }
+        })
+        return { weights, fixed }
+    }
+
+    // يقسم الكتل على أوراق: كل كتلة (عمود أو عمود مع فروعه) تبقى كاملة في ورقة واحدة
+    function planSlices(table, weights, labels) {
+        const blocks = mergeDebitCredit(columnInfo(table).blocks, labels)
+        if (blocks.length < 2) return null
+
+        const avail = contentWidth(tpl) * MM
+        const blockWidth = ([a, b]) => weights.slice(a, b).reduce((sum, w) => sum + w, 0)
+        if (blocks.reduce((sum, block) => sum + blockWidth(block), 0) <= avail) return null // تكفي ورقة واحدة
+
+        let repeat = Math.max(0, Math.min(Math.floor(tpl.table.repeat || 0), blocks.length - 1))
+        let base = blocks.slice(0, repeat)
+        let baseWidth = base.reduce((sum, block) => sum + blockWidth(block), 0)
+        if (baseWidth >= avail * 0.7) {
+            // الأعمدة المتكررة تأخذ مساحة كبيرة: نلغي التكرار
+            repeat = 0
+            base = []
+            baseWidth = 0
+        }
+
+        const groups = []
+        let current = []
+        let used = baseWidth
+        for (const block of blocks.slice(repeat)) {
+            const w = blockWidth(block)
+            if (current.length && used + w > avail) {
+                groups.push(current)
+                current = []
+                used = baseWidth
+            }
+            current.push(block)
+            used += w
+        }
+        if (current.length) groups.push(current)
+        if (groups.length < 2) return null
+
+        return groups.map((group) => {
+            const cols = new Set()
+            for (const [a, b] of [...base, ...group]) for (let c = a; c < b; c++) cols.add(c)
+            return cols
+        })
+    }
+
+    // عرض ثابت لكل عمود: المبالغ والأعمدة المحددة بالمليمتر تبقى بعرضها بالضبط،
+    // والأعمدة الأخرى تتقاسم المساحة المتبقية من الصفحة
+    function applyWidths(table, weights, fixed) {
+        const avail = contentWidth(tpl) * MM
+        let widths = [...weights]
+        const sum = widths.reduce((total, w) => total + w, 0)
+        let tableWidth = `${Math.round(sum)}px`
+        let asPercent = false
+
+        if (sum < avail) {
+            const flexSum = widths.reduce((total, w, c) => total + (fixed[c] ? 0 : w), 0)
+            if (flexSum > 0) {
+                const factor = (flexSum + (avail - sum)) / flexSum
+                widths = widths.map((w, c) => (fixed[c] ? w : w * factor))
+                asPercent = true
+                tableWidth = '100%'
+            }
+        }
+
+        const total = widths.reduce((t, w) => t + w, 0)
+        const group = document.createElement('colgroup')
+        for (const w of widths) {
+            const col = document.createElement('col')
+            col.style.width = asPercent ? `${((w / total) * 100).toFixed(3)}%` : `${Math.round(w)}px`
+            group.append(col)
+        }
+        table.insertBefore(group, table.firstChild)
+        table.style.tableLayout = 'fixed'
+        table.style.width = tableWidth
+    }
+
+    const autoWidths = {} // العرض المحسوب لكل عمود (لإظهاره في خانة العرض)
+
+    // يبني الجداول داخل الورقة (تُعاد عند تغيير الورق أو الهامش أو خط الجدول أو الأعمدة)
+    function buildBody() {
+        body.replaceChildren()
+        for (const key of Object.keys(autoWidths)) delete autoWidths[key]
+        for (const table of source.tables) {
+            // 1) الأعمدة المحذوفة
+            const labels = columnLabels(table)
+            let visible = labels.map((_, c) => c).filter((c) => !prefs.hidden[labels[c]])
+            if (!visible.length) visible = labels.map((_, c) => c)
+            const working = visible.length < labels.length ? buildSlice(table, new Set(visible)) : table
+            const visLabels = visible.map((c) => labels[c])
+
+            // 2) عرض الأعمدة وتوزيعها على الأوراق
+            const { n } = columnInfo(working)
+            const measured = n ? measureColumns(working, n) : null
+            const sized = measured ? columnWeights(measured, visLabels) : null
+            const weights = sized?.weights ?? null
+            const plan = weights && tpl.table.wide === 'split' ? planSlices(working, weights, visLabels) : null
+            if (weights) visLabels.forEach((label, c) => (autoWidths[label] = weights[c]))
+
+            const parts = plan
+                ? plan.map((cols) => ({ node: buildSlice(working, cols), cols: [...cols].sort((a, b) => a - b) }))
+                : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }]
+
+            parts.forEach(({ node, cols }, index) => {
+                if (weights) applyWidths(node, cols.map((c) => weights[c]), cols.map((c) => sized.fixed[c]))
+
+                const wrap = document.createElement('div')
+                wrap.className = 'pd-tablewrap'
+                if (index > 0) wrap.classList.add('pd-newpage')
+                if (parts.length > 1) {
+                    const label = document.createElement('div')
+                    label.className = 'pd-part'
+                    label.textContent = `الجزء ${index + 1} من ${parts.length}`
+                    wrap.append(label)
+                }
+                wrap.append(node)
+                body.append(wrap)
+            })
+        }
+        showAutoWidths()
+    }
+
+    /* ---------- لوحة الأعمدة: إخفاء عمود أو تحديد عرضه بالمليمتر ---------- */
+    const colsBox = q('.pd-cols')
+
+    // يعرض العرض التلقائي (بالمليمتر) داخل الخانات الفارغة
+    function showAutoWidths() {
+        colsBox.querySelectorAll('[data-colw]').forEach((input) => {
+            const px = autoWidths[input.dataset.colw]
+            input.placeholder = px ? `${Math.round(px / MM)}` : 'تلقائي'
+        })
+    }
+
+    function renderColumnsPanel() {
+        colsBox.replaceChildren()
+        const title = document.createElement('h4')
+        title.textContent = 'أعمدة الجدول'
+        colsBox.append(title)
+
+        const amountRow = document.createElement('label')
+        amountRow.className = 'pd-pf'
+        amountRow.textContent = 'عرض أعمدة المبالغ (مدين / دائن) بالمليمتر — متساوية دائماً'
+        const amountInput = document.createElement('input')
+        amountInput.type = 'number'
+        amountInput.min = '8'
+        amountInput.max = '120'
+        amountInput.step = '1'
+        amountInput.placeholder = 'تلقائي'
+        amountInput.dataset.amount = '1'
+        amountInput.value = prefs.amountMm || ''
+        amountRow.append(amountInput)
+        colsBox.append(amountRow)
+
+        const hint = document.createElement('p')
+        hint.className = 'pd-hint'
+        hint.textContent =
+            'ألغِ العلامة لحذف العمود من المطبوع. واكتب عرضه بالمليمتر في الخانة (الرقم الباهت هو العرض الحالي)، أو اتركها فارغة للتلقائي. يُحفظ هذا لهذا الكشف.'
+        colsBox.append(hint)
+
+        source.tables.forEach((table) => {
+            for (const label of columnLabels(table)) {
+                const row = document.createElement('div')
+                row.className = 'pd-colrow'
+
+                const check = document.createElement('input')
+                check.type = 'checkbox'
+                check.checked = !prefs.hidden[label]
+                check.dataset.col = label
+
+                const name = document.createElement('span')
+                name.textContent = label
+                name.title = label
+
+                const width = document.createElement('input')
+                width.type = 'number'
+                width.min = '5'
+                width.max = '400'
+                width.step = '1'
+                width.dataset.colw = label
+                width.value = prefs.mm[label] || ''
+
+                row.append(check, name, width)
+                colsBox.append(row)
+            }
+        })
+
+        const reset = document.createElement('button')
+        reset.type = 'button'
+        reset.className = 'btn btn-light pd-cols-reset'
+        reset.textContent = 'إظهار كل الأعمدة وإعادة العرض'
+        colsBox.append(reset)
+        showAutoWidths()
+    }
+
+    // الأرقام تُطبَّق عند الانتهاء من الكتابة (وليس مع كل رقم)
+    colsBox.addEventListener('change', (e) => {
+        const check = e.target.closest('[data-col]')
+        const width = e.target.closest('[data-colw]')
+        const amount = e.target.closest('[data-amount]')
+
+        if (check) {
+            const label = check.dataset.col
+            if (check.checked) delete prefs.hidden[label]
+            else prefs.hidden[label] = true
+
+            // لا نسمح بحذف كل الأعمدة
+            const all = source.tables.flatMap((table) => columnLabels(table))
+            if (all.every((name) => prefs.hidden[name])) {
+                delete prefs.hidden[label]
+                check.checked = true
+                return showToast('يجب أن يبقى عمود واحد على الأقل', 'delete')
+            }
+        } else if (width) {
+            const value = num(width.value, 0)
+            if (value >= 5) prefs.mm[width.dataset.colw] = value
+            else {
+                delete prefs.mm[width.dataset.colw]
+                width.value = ''
+            }
+        } else if (amount) {
+            const value = num(amount.value, 0)
+            prefs.amountMm = value >= 8 ? value : 0
+            if (!prefs.amountMm) amount.value = ''
+        } else {
+            return
+        }
+
+        savePrefs()
+        applyPage(true)
+    })
+
+    colsBox.addEventListener('click', (e) => {
+        if (!e.target.closest('.pd-cols-reset')) return
+        prefs = { hidden: {}, mm: {}, amountMm: 0 }
+        savePrefs()
+        renderColumnsPanel()
+        applyPage(true)
+    })
+
+    const getItem = (id) => tpl.items.find((item) => item.id === id)
+    const editing = () => overlay.classList.contains('pd-edit')
+
+    /* ---------- حالة "غير محفوظ" ---------- */
+    const updateDirty = () => {
+        q('.pd-dirty').textContent = dirty ? '● تعديلات غير محفوظة' : ''
+    }
+    const markDirty = () => {
+        dirty = true
+        updateDirty()
+    }
+
+    /* ---------- تطبيق إعدادات الصفحة ---------- */
+    function fitTables() {
+        inner.querySelectorAll('.pd-tablewrap').forEach((wrap) => {
+            const table = wrap.querySelector('.pd-table')
+            wrap.style.zoom = ''
+            const avail = wrap.clientWidth
+            const need = table.offsetWidth
+            if (avail && need > avail + 1) wrap.style.zoom = String(Math.floor((avail / need) * 1000) / 1000)
+        })
+    }
+
+    function updateScaleBox() {
+        const z =
+            zoomMode === 'fit'
+                ? Math.min(1.5, Math.max(0.2, (stage.clientWidth - 48) / sheet.offsetWidth))
+                : num(zoomMode, 1)
+        sheet.style.transform = `scale(${z})`
+        scaleBox.style.width = `${sheet.offsetWidth * z}px`
+        scaleBox.style.height = `${sheet.offsetHeight * z}px`
+    }
+
+    function applyPage(rebuild = true) {
+        const [pw, ph] = pageSize(tpl)
+        sheet.style.width = `${pw}mm`
+        sheet.style.minHeight = `${ph}mm`
+        sheet.style.padding = `${tpl.margin}mm`
+
+        // ارتفاع أقل بقليل من الصفحة حتى لا تظهر صفحة فارغة زائدة عند الطباعة
+        layout.style.height = `${Math.max(20, ph - 2 * tpl.margin - 3)}mm`
+        zones.header.style.height = `${tpl.headerH}mm`
+        zones.footer.style.height = `${tpl.footerH}mm`
+
+        const t = tpl.table
+        inner.style.setProperty('--pd-fs', `${t.fontSize}pt`)
+        inner.style.setProperty('--pd-head-bg', t.headBg)
+        inner.style.setProperty('--pd-head-color', t.headColor)
+        inner.style.setProperty('--pd-border', t.border)
+        inner.classList.toggle('pd-zebra', Boolean(t.zebra))
+
+        if (rebuild) buildBody()
+        fitTables()
+        renderItems()
+        updateScaleBox()
+    }
+
+    /* ---------- عناصر الترويسة والتذييل ---------- */
+    function buildItem(item) {
+        const node = document.createElement('div')
+        node.className = `pd-item pd-${item.type}`
+        node.dataset.id = item.id
+        node.style.left = `${item.x}mm`
+        node.style.top = `${item.y}mm`
+        node.style.width = `${item.w}mm`
+
+        if (item.type === 'text') {
+            node.textContent = fill(item.text, ctx)
+            node.style.fontFamily = `${item.font}, Tahoma, Arial, sans-serif`
+            node.style.fontSize = `${item.size}pt`
+            node.style.fontWeight = item.bold ? '700' : '400'
+            node.style.fontStyle = item.italic ? 'italic' : 'normal'
+            node.style.textDecoration = item.underline ? 'underline' : 'none'
+            node.style.color = item.color
+            node.style.textAlign = item.align
+        } else if (item.type === 'image') {
+            node.style.height = `${item.h}mm`
+            const img = document.createElement('img')
+            img.src = item.src
+            img.alt = ''
+            img.draggable = false
+            node.appendChild(img)
+        } else {
+            node.style.height = `${item.thick}mm`
+            node.style.background = item.color
+        }
+        return node
+    }
+
+    function markSelected() {
+        inner.querySelectorAll('.pd-selected').forEach((node) => node.classList.remove('pd-selected'))
+        inner.querySelectorAll('.pd-handle').forEach((node) => node.remove())
+        if (!selectedId) return
+        const node = inner.querySelector(`.pd-item[data-id="${selectedId}"]`)
+        if (!node) return
+        node.classList.add('pd-selected')
+        const handle = document.createElement('span')
+        handle.className = 'pd-handle'
+        node.appendChild(handle)
+    }
+
+    function renderItems() {
+        for (const [name, zone] of Object.entries(zones)) {
+            zone.replaceChildren(...tpl.items.filter((item) => item.zone === name).map(buildItem))
+        }
+        markSelected()
+        updateScaleBox()
+    }
+
+    /* ---------- لوحة خصائص العنصر ---------- */
+    function renderProps() {
+        const item = getItem(selectedId)
+        if (!item) {
+            propsBox.innerHTML = `<h4>خصائص العنصر</h4>
+        <p class="pd-hint">اضغط على أي عنصر في الورقة لتعديله، أو أضف عنصراً جديداً من الأعلى.</p>`
+            return
+        }
+
+        const pos = `
+      <label class="pd-pf">المنطقة
+        <select data-k="zone">${options([['header', 'الترويسة'], ['footer', 'التذييل']])}</select></label>
+      <label class="pd-pf">العرض (مم)
+        <input data-k="w" data-t="num" type="number" step="0.5" min="3" /></label>
+      <label class="pd-pf">المسافة من اليسار (مم)
+        <input data-k="x" data-t="num" type="number" step="0.5" /></label>
+      <label class="pd-pf">المسافة من الأعلى (مم)
+        <input data-k="y" data-t="num" type="number" step="0.5" /></label>`
+
+        let specific = ''
+        if (item.type === 'text') {
+            specific = `
+        <label class="pd-pf wide">النص
+          <textarea data-k="text" rows="3"></textarea></label>
+        <label class="pd-pf">الخط
+          <select data-k="font">${options(FONTS.map((f) => [f, f]))}</select></label>
+        <label class="pd-pf">الحجم (pt)
+          <input data-k="size" data-t="num" type="number" min="4" max="72" step="1" /></label>
+        <label class="pd-pf">اللون
+          <input data-k="color" type="color" /></label>
+        <label class="pd-pf">المحاذاة
+          <select data-k="align">${options([['right', 'يمين'], ['center', 'وسط'], ['left', 'يسار']])}</select></label>
+        <label class="pd-pf pd-ck"><input data-k="bold" data-t="bool" type="checkbox" /> عريض</label>
+        <label class="pd-pf pd-ck"><input data-k="italic" data-t="bool" type="checkbox" /> مائل</label>
+        <label class="pd-pf pd-ck"><input data-k="underline" data-t="bool" type="checkbox" /> تحته خط</label>`
+        } else if (item.type === 'image') {
+            specific = `
+        <label class="pd-pf">الارتفاع (مم)
+          <input data-k="h" data-t="num" type="number" min="3" step="0.5" /></label>
+        <label class="pd-pf pd-ck"><input class="pd-lock" type="checkbox" checked /> حفظ النسبة</label>
+        <button class="btn btn-light pd-replace wide" type="button">تغيير الصورة</button>`
+        } else {
+            specific = `
+        <label class="pd-pf">السماكة (مم)
+          <input data-k="thick" data-t="num" type="number" min="0.1" step="0.1" /></label>
+        <label class="pd-pf">اللون
+          <input data-k="color" type="color" /></label>`
+        }
+
+        const titles = { text: 'نص', image: 'صورة', line: 'خط' }
+        propsBox.innerHTML = `
+      <h4>خصائص ${titles[item.type]}</h4>
+      <div class="pd-grid">${specific}${pos}</div>
+      ${item.type === 'text'
+                ? '<p class="pd-hint">يمكنك كتابة: {العنوان} {القسم} {التاريخ} {الملاحظة} فتُستبدل بقيم الكشف الحالي.</p>'
+                : ''
+            }
+      <div class="pd-actions">
+        <button class="btn btn-light pd-dup" type="button">نسخ</button>
+        <button class="btn btn-light pd-rm" type="button">حذف العنصر</button>
+      </div>`
+
+        propsBox.querySelectorAll('[data-k]').forEach((input) => {
+            const value = item[input.dataset.k]
+            if (input.type === 'checkbox') input.checked = Boolean(value)
+            else input.value = value ?? ''
+        })
+    }
+
+    function select(id) {
+        selectedId = id
+        markSelected()
+        renderProps()
+    }
+
+    function removeSelected() {
+        if (!selectedId) return
+        tpl.items = tpl.items.filter((item) => item.id !== selectedId)
+        markDirty()
+        select(null)
+        renderItems()
+    }
+
+    /* ---------- تعديل الخصائص (العنصر / الصفحة / الجدول) ---------- */
+    function readValue(input) {
+        if (input.type === 'checkbox') return input.checked
+        if (input.dataset.t === 'num') return num(input.value, NaN)
+        return input.value
+    }
+
+    function onField(e) {
+        const input = e.target
+        const key = input.dataset?.k
+        if (!key) return
+
+        const value = readValue(input)
+        if (typeof value === 'number' && Number.isNaN(value)) return // حقل فارغ أثناء الكتابة
+
+        const group = input.dataset.g
+        if (group === 'page') {
+            if (key === 'margin' && (value < 0 || value > 40)) return
+            tpl[key] = value
+            markDirty()
+            applyPage(['paper', 'orientation', 'margin'].includes(key))
+            return
+        }
+        if (group === 'table') {
+            tpl.table[key] = value
+            markDirty()
+            applyPage(['fontSize', 'wide', 'repeat'].includes(key))
+            return
+        }
+
+        const item = getItem(selectedId)
+        if (!item) return
+        if (typeof value === 'number' && key in MIN && value < MIN[key]) return
+
+        item[key] = value
+
+        // صورة: حفظ النسبة بين العرض والارتفاع
+        if (item.type === 'image' && (key === 'w' || key === 'h') && propsBox.querySelector('.pd-lock')?.checked) {
+            if (key === 'w') item.h = round(value / item.ratio)
+            else item.w = round(value * item.ratio)
+            propsBox.querySelector('[data-k="w"]').value = item.w
+            propsBox.querySelector('[data-k="h"]').value = item.h
+        }
+
+        markDirty()
+        renderItems()
+    }
+    overlay.addEventListener('input', onField)
+    overlay.addEventListener('change', onField)
+
+    /* ---------- القوائم والحقول العلوية ---------- */
+    function fillTplSelect() {
+        tplSelect.replaceChildren(...templates.map((t) => new Option(t.name, t.id)))
+        tplSelect.value = tpl.id
+    }
+
+    function syncControls() {
+        overlay.querySelectorAll('[data-g]').forEach((input) => {
+            const source = input.dataset.g === 'table' ? tpl.table : tpl
+            const value = source[input.dataset.k]
+            if (input.type === 'checkbox') input.checked = Boolean(value)
+            else input.value = value ?? ''
+        })
+        nameInput.value = tpl.name
+        fillTplSelect()
+    }
+
+    function loadTemplate(id) {
+        const found = templates.find((t) => t.id === id) ?? templates[0]
+        tpl = normalize(clone(found))
+        selectedId = null
+        dirty = false
+        try {
+            localStorage.setItem(LAST_KEY, tpl.id)
+        } catch {
+            /* لا يهم */
+        }
+        syncControls()
+        applyPage()
+        renderProps()
+        updateDirty()
+    }
+
+    tplSelect.addEventListener('change', () => loadTemplate(tplSelect.value))
+    nameInput.addEventListener('input', () => {
+        tpl.name = nameInput.value
+        markDirty()
+    })
+
+    q('.pd-zoom').addEventListener('change', (e) => {
+        zoomMode = e.target.value
+        updateScaleBox()
+    })
+
+    /* ---------- حفظ التصاميم وحذفها ---------- */
+    function save(asNew) {
+        const name = nameInput.value.trim()
+        if (!name) return showToast('اكتب اسم التصميم أولاً', 'delete')
+
+        const copy = clone(tpl)
+        copy.name = name
+        if (asNew) {
+            copy.id = uid()
+            if (templates.some((t) => t.name === name)) copy.name = `${name} (نسخة)`
+        }
+
+        const saved = readSaved()
+        const index = saved.findIndex((t) => t.id === copy.id)
+        if (index >= 0) saved[index] = copy
+        else saved.push(copy)
+        if (!writeSaved(saved)) return
+
+        templates = allTemplates()
+        tpl.id = copy.id
+        tpl.name = copy.name
+        dirty = false
+        try {
+            localStorage.setItem(LAST_KEY, tpl.id)
+        } catch {
+            /* لا يهم */
+        }
+        syncControls()
+        updateDirty()
+        showToast(`تم حفظ التصميم «${tpl.name}»`, 'success')
+    }
+
+    q('.pd-save').addEventListener('click', () => save(false))
+    q('.pd-saveas').addEventListener('click', () => save(true))
+
+    const delButton = q('.pd-del')
+    delButton.addEventListener('click', () => {
+        // ضغطتان: الأولى تطلب التأكيد، والثانية تحذف
+        if (!deleteArmed) {
+            deleteArmed = true
+            delButton.textContent = 'اضغط للتأكيد'
+            deleteTimer = setTimeout(() => {
+                deleteArmed = false
+                delButton.textContent = 'حذف التصميم'
+            }, 3000)
+            return
+        }
+        clearTimeout(deleteTimer)
+        deleteArmed = false
+        delButton.textContent = 'حذف التصميم'
+
+        const saved = readSaved()
+        if (!saved.some((t) => t.id === tpl.id)) return showToast('هذا التصميم غير محفوظ أصلاً', 'delete')
+        if (!writeSaved(saved.filter((t) => t.id !== tpl.id))) return
+
+        const removed = tpl.name
+        templates = allTemplates()
+        loadTemplate('default')
+        showToast(`تم حذف التصميم «${removed}»`, 'delete')
+    })
+
+    /* ---------- إضافة العناصر ---------- */
+    q('.pd-add-text').addEventListener('click', () => {
+        const w = Math.min(80, contentWidth(tpl))
+        const item = textItem({ x: round((contentWidth(tpl) - w) / 2), y: 2, w, text: 'نص جديد', size: 12 })
+        tpl.items.push(item)
+        markDirty()
+        renderItems()
+        select(item.id)
+    })
+
+    q('.pd-add-line').addEventListener('click', () => {
+        const item = {
+            id: uid(),
+            zone: 'header',
+            type: 'line',
+            x: 0,
+            y: Math.max(0, tpl.headerH - 3),
+            w: contentWidth(tpl),
+            thick: 0.5,
+            color: '#000000',
+        }
+        tpl.items.push(item)
+        markDirty()
+        renderItems()
+        select(item.id)
+    })
+
+    let replacingId = null
+    q('.pd-add-image').addEventListener('click', () => {
+        replacingId = null
+        fileInput.value = ''
+        fileInput.click()
+    })
+    propsBox.addEventListener('click', (e) => {
+        if (e.target.closest('.pd-replace')) {
+            replacingId = selectedId
+            fileInput.value = ''
+            fileInput.click()
+        }
+        if (e.target.closest('.pd-rm')) removeSelected()
+        if (e.target.closest('.pd-dup')) {
+            const item = getItem(selectedId)
+            if (!item) return
+            const copy = { ...clone(item), id: uid(), x: round(item.x + 5), y: round(item.y + 3) }
+            tpl.items.push(copy)
+            markDirty()
+            renderItems()
+            select(copy.id)
+        }
+    })
+
+    fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0]
+        if (!file) return
+        try {
+            const { src, ratio } = await readImage(file)
+            const existing = replacingId ? getItem(replacingId) : null
+            if (existing) {
+                existing.src = src
+                existing.ratio = ratio
+                existing.h = round(existing.w / ratio)
+                select(existing.id)
+            } else {
+                const w = 28
+                const item = { id: uid(), zone: 'header', type: 'image', x: 0, y: 2, w, h: round(w / ratio), src, ratio }
+                tpl.items.push(item)
+                select(item.id)
+            }
+            markDirty()
+            renderItems()
+        } catch {
+            showToast('تعذّر قراءة الصورة', 'delete')
+        }
+    })
+
+    /* ---------- السحب: تحريك وتغيير العرض ---------- */
+    let drag = null
+
+    function onMove(e) {
+        if (!drag) return
+        const dx = (e.clientX - drag.sx) / drag.pxPerMm
+        const dy = (e.clientY - drag.sy) / drag.pxPerMm
+        const { item, node } = drag
+        const maxX = contentWidth(tpl) - 2
+
+        if (drag.mode === 'move') {
+            item.x = round(Math.min(maxX, Math.max(-item.w + 2, drag.x + dx)))
+            item.y = round(Math.max(0, drag.y + dy))
+            node.style.left = `${item.x}mm`
+            node.style.top = `${item.y}mm`
+        } else {
+            item.w = round(Math.max(MIN.w, drag.w + dx))
+            node.style.width = `${item.w}mm`
+            if (item.type === 'image' && item.ratio) {
+                item.h = round(item.w / item.ratio)
+                node.style.height = `${item.h}mm`
+            }
+        }
+    }
+
+    function onUp() {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        if (!drag) return
+        drag = null
+        markDirty()
+        renderProps()
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+        if (!editing()) return
+        const node = e.target.closest('.pd-item')
+        if (!node) {
+            if (selectedId) select(null)
+            return
+        }
+
+        const item = getItem(node.dataset.id)
+        if (!item) return
+        if (selectedId !== item.id) select(item.id)
+
+        const zone = node.parentElement
+        const pxPerMm = (zone.getBoundingClientRect().width / zone.offsetWidth) * MM
+        drag = {
+            item,
+            node: inner.querySelector(`.pd-item[data-id="${item.id}"]`),
+            mode: e.target.closest('.pd-handle') ? 'resize' : 'move',
+            sx: e.clientX,
+            sy: e.clientY,
+            x: item.x,
+            y: item.y,
+            w: item.w,
+            pxPerMm,
+        }
+        e.preventDefault()
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+    })
+
+    /* ---------- لوحة المفاتيح ---------- */
+    function onKey(e) {
+        if (e.key === 'Escape') {
+            // لا نغلق إذا كان المستخدم يكتب أو عنده تعديلات غير محفوظة
+            if (!dirty && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) close()
+            return
+        }
+        if (!editing() || !selectedId) return
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return
+
+        const item = getItem(selectedId)
+        const step = e.shiftKey ? 5 : 0.5
+        const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault()
+            removeSelected()
+        } else if (moves[e.key] && item) {
+            e.preventDefault()
+            item.x = round(item.x + moves[e.key][0])
+            item.y = round(Math.max(0, item.y + moves[e.key][1]))
+            markDirty()
+            renderItems()
+            renderProps()
+        }
+    }
+    document.addEventListener('keydown', onKey)
+
+    /* ---------- معاينة / تحرير ---------- */
+    const modeButton = q('.pd-mode')
+    modeButton.addEventListener('click', () => {
+        const toPreview = editing()
+        overlay.classList.toggle('pd-edit', !toPreview)
+        modeButton.textContent = toPreview ? 'العودة للتحرير' : 'معاينة'
+        if (toPreview) select(null)
+    })
+
+    /* ---------- الطباعة ---------- */
+    async function doPrint() {
+        const copy = inner.cloneNode(true)
+        copy.querySelectorAll('.pd-handle').forEach((node) => node.remove())
+        copy.querySelectorAll('.pd-selected').forEach((node) => node.classList.remove('pd-selected'))
+
+        const [pw, ph] = pageSize(tpl)
+        const html = `<!doctype html>
+<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(source.title)}</title>
+<style>${sheetCss}
+@page { size: ${pw}mm ${ph}mm; margin: ${tpl.margin}mm; }
+html, body { margin: 0; padding: 0; background: #fff; }
+</style></head><body>${copy.outerHTML}</body></html>`
+
+        const frame = document.createElement('iframe')
+        frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0'
+        document.body.appendChild(frame)
+
+        const doc = frame.contentDocument
+        doc.open()
+        doc.write(html)
+        doc.close()
+
+        await new Promise((resolve) => {
+            if (doc.readyState === 'complete') resolve()
+            else frame.addEventListener('load', resolve, { once: true })
+        })
+        await Promise.all([...doc.images].map((img) => img.decode?.().catch(() => { })))
+
+        frame.contentWindow.focus()
+        frame.contentWindow.print()
+        setTimeout(() => frame.remove(), 1500)
+    }
+    q('.pd-print').addEventListener('click', doPrint)
+
+    /* ---------- الإغلاق ---------- */
+    const resizeObserver = new ResizeObserver(() => updateScaleBox())
+    resizeObserver.observe(sheet)
+    resizeObserver.observe(stage)
+
+    function close() {
+        document.removeEventListener('keydown', onKey)
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        clearTimeout(deleteTimer)
+        resizeObserver.disconnect()
+        overlay?.remove()
+        overlay = null
+    }
+    // تعديلات غير محفوظة: الضغطة الأولى تحذّر والثانية تغلق
+    const closeButton = q('.pd-close')
+    let closeArmed = false
+    closeButton.addEventListener('click', () => {
+        if (dirty && !closeArmed) {
+            closeArmed = true
+            closeButton.textContent = 'لم تُحفظ التعديلات — اضغط للإغلاق'
+            setTimeout(() => {
+                closeArmed = false
+                closeButton.textContent = 'إغلاق'
+            }, 3000)
+            return
+        }
+        close()
+    })
+
+    /* ---------- البداية: آخر تصميم استُعمل ---------- */
+    let last = 'default'
+    try {
+        last = localStorage.getItem(LAST_KEY) ?? 'default'
+    } catch {
+        /* لا يهم */
+    }
+    renderColumnsPanel()
+    loadTemplate(templates.some((t) => t.id === last) ? last : 'default')
+}
+
+/* ================== زر الطباعة في الصفحات ================== */
+// يضيف زر «طباعة» لكل صفحة فيها جدول (عدا نماذج المستندات)،
+// وإذا كانت الصفحة فيها زر طباعة قديم (window.print) يحوّله إلى المصمم
+export function attachPrintButtons(pages) {
+    const list = Array.isArray(pages) ? pages : Object.values(pages)
+
+    for (const page of list) {
+        const el = page?.el
+        if (!el || el.querySelector('.voucher-form') || !el.querySelector('table')) continue
+
+        const open = () => openPrintDesigner({ el })
+
+        const old = el.querySelector('.btn-print')
+        if (old) {
+            old.addEventListener(
+                'click',
+                (e) => {
+                    e.stopImmediatePropagation()
+                    open()
+                },
+                true
+            )
+            continue
+        }
+
+        if (el.querySelector('.pd-print-btn')) continue
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'btn btn-light pd-print-btn no-print'
+        button.textContent = 'طباعة'
+        button.addEventListener('click', open)
+
+        const exportButton = el.querySelector('button[class*="export"]')
+        if (exportButton) exportButton.after(button)
+        else el.querySelector('.page-title')?.after(button)
+    }
+}
