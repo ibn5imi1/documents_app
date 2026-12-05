@@ -37,12 +37,14 @@ const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const isOpeningEntry = (doc) =>
   parseInt(doc.number, 10) === 1 && doc.type === OPENING_TYPE;
 
-// سطور المستند التي فيها مبلغ (وإذا حُدد حساب: التي ترجع له فقط)
+// سطور المستند التي فيها مبلغ (وإذا حُدد حساب: التي ترجع له أو لأحد أبنائه فقط).
+// الأبناء = كل حساب يبدأ رقمه برقم الحساب المحدد (134 يشمل 13422 و13455)
+const isUnder = (number, root) => String(number).startsWith(String(root));
 const linesOf = (doc, onlyAccount) =>
   (doc.lines ?? []).filter(
     (line) =>
       line.accountNumber &&
-      (!onlyAccount || line.accountNumber === onlyAccount) &&
+      (!onlyAccount || isUnder(line.accountNumber, onlyAccount)) &&
       (toMilli(line.debit) || toMilli(line.credit)),
   );
 
@@ -263,45 +265,29 @@ function buildFooter(tfoot, block, from, to) {
   );
   tfoot.append(total);
 
-  // الجهة الأكبر: المدين إذا كان مجموعه أكبر أو مساوياً، وإلا الدائن
-  const bigSide = block.totalDebit >= block.totalCredit ? "debit" : "credit";
-
+  // كل رصيد يوضع تحت جهته: المدين تحت عمود المدين، والدائن تحت عمود الدائن
+  // (الصفر تحت المدين)، والعنوان يبدأ تحت عمود رقم المستند
   const balances = [
     {
       cls: "row-movement",
       label: `رصيد الحركة السنوية من ${formatDate(from)} لغاية ${formatDate(to)}`,
-      value: amountOnly(block.movement),
+      signed: block.movement,
     },
-    {
-      cls: "row-opening",
-      label: "الرصيد الافتتاحي",
-      value: balanceText(block.opening),
-    },
-    {
-      cls: "row-final",
-      label: "الرصيد النهائي",
-      value: amountOnly(block.final),
-    },
+    { cls: "row-opening", label: "الرصيد الافتتاحي", signed: block.opening },
+    { cls: "row-final", label: "الرصيد النهائي", signed: block.final },
   ];
 
   for (const item of balances) {
     const tr = document.createElement("tr");
     tr.className = `row-balance ${item.cls}`;
+    const isCredit = item.signed < 0;
+    const value = amountOnly(item.signed);
 
-    if (bigSide === "debit") {
-      // الرقم في عمود المدين، والعنوان يبدأ ملاصقاً له
-      tr.append(
-        makeCell(item.value, "c-debit balance-value"),
-        makeCell(item.label, "t-label balance-label", 5),
-      );
-    } else {
-      // الرقم في عمود الدائن، وعمود المدين فارغ، والعنوان ملاصق للرقم
-      tr.append(
-        makeCell("", "c-debit balance-gap"),
-        makeCell(item.value, "c-credit balance-value"),
-        makeCell(item.label, "t-label balance-label", 4),
-      );
-    }
+    tr.append(
+      makeCell(isCredit ? "" : value, "c-debit balance-value"),
+      makeCell(isCredit ? value : "", "c-credit balance-value"),
+      makeCell(item.label, "t-label balance-label", 4),
+    );
     tfoot.append(tr);
   }
 }
@@ -404,9 +390,35 @@ function search() {
       )
       .sort((a, b) => compareNumbers(a.number, b.number));
   } else {
-    blocks = [
-      makeBlock(account, map.get(account.number) ?? { opening: 0, rows: [] }),
-    ];
+    // الحساب المحدد مع كل أبنائه (الذين يبدأ رقمهم برقمه)، كل حساب في جدول مستقل
+    const names = new Map(
+      loadRows(ACCOUNTS_STORE, "all").map((r) => [r.number, r.name]),
+    );
+    blocks = [...map.entries()]
+      .filter(
+        ([number, entry]) =>
+          number === account.number ||
+          entry.rows.length > 0 ||
+          entry.opening !== 0,
+      )
+      .map(([number, entry]) =>
+        makeBlock(
+          {
+            number,
+            name:
+              number === account.number
+                ? account.name
+                : (names.get(number) ?? (entry.fallbackName || number)),
+          },
+          entry,
+        ),
+      )
+      .sort((a, b) => compareNumbers(a.number, b.number));
+
+    // الحساب نفسه بلا حركة: يظهر جدوله الفارغ كما كان
+    if (!blocks.some((block) => block.number === account.number)) {
+      blocks.unshift(makeBlock(account, { opening: 0, rows: [] }));
+    }
   }
 
   // ===== العرض =====
@@ -415,11 +427,14 @@ function search() {
   $(".start-hint", el).textContent = "";
 
   const title = $(".all-title", el);
-  title.classList.toggle("hidden", !allMode);
+  const withChildren = !allMode && blocks.length > 1;
+  title.classList.toggle("hidden", !allMode && !withChildren);
   if (allMode) {
     title.textContent = blocks.length
       ? `كشف جميع الحسابات — عدد الحسابات: ${blocks.length}`
       : "لا توجد حسابات عليها حركات في الفترة المحددة";
+  } else if (withChildren) {
+    title.textContent = `الحساب ${account.number} مع الحسابات التابعة له — عدد الحسابات: ${blocks.length}`;
   }
 
   lastView = { blocks, from, to, allMode };
@@ -438,9 +453,7 @@ function exportLedger() {
   const period = `من ${formatDate(from)} إلى ${formatDate(to)}`;
 
   const tables = blocks.map((block) => {
-    const bigDebit = block.totalDebit >= block.totalCredit;
-
-    // المجموع ثم الأرصدة الثلاثة تحت الجهة الأكبر (مثل الشاشة)
+    // المجموع ثم الأرصدة الثلاثة، كل رصيد تحت جهته (مثل الشاشة)
     const foot = [
       [
         num(block.totalDebit),
@@ -451,33 +464,20 @@ function exportLedger() {
     const items = [
       {
         label: `رصيد الحركة السنوية من ${formatDate(from)} لغاية ${formatDate(to)}`,
-        value: num(Math.abs(block.movement)),
+        signed: block.movement,
         fill: "FFE6F0FA",
       },
-      {
-        label: "الرصيد الافتتاحي",
-        value: balanceText(block.opening),
-        fill: "FFFFF3D1",
-      },
-      {
-        label: "الرصيد النهائي",
-        value: num(Math.abs(block.final)),
-        fill: "FFE0F4E4",
-      },
+      { label: "الرصيد الافتتاحي", signed: block.opening, fill: "FFFFF3D1" },
+      { label: "الرصيد النهائي", signed: block.final, fill: "FFE0F4E4" },
     ];
     for (const it of items) {
-      foot.push(
-        bigDebit
-          ? [
-            { v: it.value, fill: it.fill },
-            { v: it.label, colSpan: 5, fill: it.fill, align: "right" },
-          ]
-          : [
-            { v: "", fill: it.fill },
-            { v: it.value, fill: it.fill },
-            { v: it.label, colSpan: 4, fill: it.fill, align: "right" },
-          ],
-      );
+      const value = num(Math.abs(it.signed));
+      const credit = it.signed < 0;
+      foot.push([
+        { v: credit ? "" : value, fill: it.fill },
+        { v: credit ? value : "", fill: it.fill },
+        { v: it.label, colSpan: 4, fill: it.fill, align: "right" },
+      ]);
     }
 
     return {
@@ -502,7 +502,9 @@ function exportLedger() {
   exportToExcel({
     fileName: allMode
       ? "سجل الأستاذ العام (جميع الحسابات)"
-      : `سجل الأستاذ العام - ${blocks[0].name}`,
+      : blocks.length > 1
+        ? `سجل الأستاذ العام - ${blocks[0].name} وما يتبعه`
+        : `سجل الأستاذ العام - ${blocks[0].name}`,
     sheetName: "سجل الأستاذ العام",
     title: `سجل الأستاذ العام / ${DEPARTMENTS[state.dept]}`,
     notes: allMode ? [`كشف جميع الحسابات — عدد الحسابات: ${blocks.length}`] : [],

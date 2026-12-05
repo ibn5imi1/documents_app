@@ -20,23 +20,28 @@
 .reg-table th.c-seq {
   width: 60px;
 }
+
 .reg-table th.c-date {
   width: 105px;
 }
+
 .reg-table th.c-debit,
 .reg-table th.c-credit,
 .reg-table th.c-stmt {
   width: 400px;
 }
+
 .reg-table th.c-cheque,
 .reg-table th.c-pay,
 .reg-table th.c-jv,
 .reg-table th.c-jseq {
   width: 70px;
 }
+
 .reg-table th.c-type {
   width: 150px;
 }
+
 .reg-table th.c-amount {
   width: 140px;
 }
@@ -47,7 +52,7 @@
   line-height: 1.6;
 }
 
-.acc-line + .acc-line {
+.acc-line+.acc-line {
   margin-top: 5px;
   padding-top: 5px;
   border-top: 1px dashed var(--border);
@@ -72,4 +77,16 @@
 
 .reg-table th.root-head {
   background: #dce8f5;
+}
+
+/* سجل اليومية العامة: صف المجاميع */
+.reg-table tfoot td {
+  font-weight: 700;
+  background: #eef3fa;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.reg-table tfoot td.t-label {
+  text-align: right;
 }

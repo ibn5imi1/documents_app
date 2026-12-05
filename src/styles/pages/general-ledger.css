@@ -156,3 +156,16 @@
   max-height: none;
   overflow-x: auto;
 }
+
+/* سجل الأستاذ العام: كل خلايا الجدول بالمنتصف وبنفس المستوى */
+.ledger-table th,
+.ledger-table td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* عناوين الأرصدة والمجموع في الأسفل تبقى ملاصقة للرقم */
+.ledger-table td.t-label,
+.ledger-table td.balance-label {
+  text-align: right;
+}

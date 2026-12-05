@@ -159,6 +159,7 @@ el.innerHTML = `
       <colgroup></colgroup>
       <thead></thead>
       <tbody></tbody>
+      <tfoot></tfoot>
     </table>
     <p class="empty"></p>
   </div>
@@ -373,6 +374,43 @@ function buildRow(entry, roots, detailMode) {
   return tr
 }
 
+// مجاميع أسفل السجل: مبلغ المعاملة، ومدين ودائن كل جذر
+const toMilli = (n) => Math.round((Number(n) || 0) * 1000)
+
+function computeTotals(entries, roots) {
+  const amount = entries.reduce((sum, e) => sum + toMilli(e.amount), 0)
+  const perRoot = roots.map(({ root }) => {
+    let debit = 0
+    let credit = 0
+    for (const e of entries) {
+      const t = e.rootTotals.get(root)
+      if (!t) continue
+      debit += toMilli(t.debit)
+      credit += toMilli(t.credit)
+    }
+    return { debit: debit / 1000, credit: credit / 1000 }
+  })
+  return { amount: amount / 1000, perRoot }
+}
+
+function renderFooter(entries, roots) {
+  const tfoot = $('tfoot', table)
+  tfoot.replaceChildren()
+  if (!entries.length) return
+
+  const totals = computeTotals(entries, roots)
+  const tr = document.createElement('tr')
+  tr.className = 'row-total'
+
+  const label = cell('المجموع', 't-label')
+  label.colSpan = FIXED_COLUMNS.length - 1
+  tr.append(label, cell(fmtAmount(totals.amount), 'num'))
+  for (const t of totals.perRoot) {
+    tr.append(cell(fmtAmount(t.debit), 'num'), cell(fmtAmount(t.credit), 'num'))
+  }
+  tfoot.append(tr)
+}
+
 function renderTable(entries, roots) {
   const detailMode = $('.g-detail', el).value
   const kind = mode === 'cancelled' ? 'المستندات البطالة — ' : ''
@@ -384,6 +422,7 @@ function renderTable(entries, roots) {
 
   // الرسم على دفعات مع لودر إذا كانت المستندات كثيرة
   drawRows(entries, (entry) => buildRow(entry, roots, detailMode))
+  renderFooter(entries, roots)
 }
 
 function clearFilters() {
@@ -398,6 +437,7 @@ function clearFilters() {
   lastView = null
   renderHeader([])
   drawRows([], () => null)
+  $('tfoot', table).replaceChildren()
   $('.count', el).textContent = ''
   showEmpty('اختر الفترة وأدخل السنة المالية ثم اضغط «عرض»')
 }
@@ -463,9 +503,19 @@ $('.g-export', el).addEventListener('click', () => {
       ...roots.flatMap(() => [18, 18]),
     ],
     freezeHeader: true,
-    tables: [{ head, body }],
+    tables: [{ head, body, foot: [exportFoot(entries, roots)] }],
   })
 })
+
+// صف المجاميع في Excel
+function exportFoot(entries, roots) {
+  const totals = computeTotals(entries, roots)
+  return [
+    { v: 'المجموع', colSpan: FIXED_COLUMNS.length - 1, align: 'right' },
+    totals.amount,
+    ...totals.perRoot.flatMap((t) => [t.debit, t.credit]),
+  ]
+}
 
 // تغيير الترتيب أو إظهار التفاصيل بعد عرض السجل يحدّثه فوراً
 $('.g-sort', el).addEventListener('change', () => {
