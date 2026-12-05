@@ -1,146 +1,179 @@
 /* ورقة الطباعة: تُستعمل في المعاينة وفي الطباعة الفعلية (نفس القواعد في الاثنين) */
 .pd-inner,
 .pd-inner * {
-    box-sizing: border-box;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 .pd-inner {
-    font-family: Tahoma, Arial, sans-serif;
-    color: #000;
-    direction: rtl;
-    background: #fff;
-    --pd-fs: 9pt;
-    --pd-head-bg: #e8eef7;
-    --pd-head-color: #111;
-    --pd-border: #888;
+  font-family: Tahoma, Arial, sans-serif;
+  color: #000;
+  direction: rtl;
+  background: #fff;
+  --pd-fs: 9pt;
+  --pd-head-bg: #e8eef7;
+  --pd-head-color: #111;
+  --pd-border: #888;
 }
 
 /* الترويسة والتذييل داخل thead / tfoot ليتكررا في كل صفحة */
 .pd-layout {
-    width: 100%;
-    border-collapse: collapse;
-    border-spacing: 0;
-    table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  table-layout: fixed;
 }
-
-.pd-layout>thead {
-    display: table-header-group;
+.pd-layout > thead {
+  display: table-header-group;
 }
-
-.pd-layout>tfoot {
-    display: table-footer-group;
+.pd-layout > tfoot {
+  display: table-footer-group;
 }
-
-.pd-layout>thead>tr>td,
-.pd-layout>tbody>tr>td,
-.pd-layout>tfoot>tr>td {
-    padding: 0;
-    vertical-align: top;
+.pd-layout > thead > tr > td,
+.pd-layout > tbody > tr > td,
+.pd-layout > tfoot > tr > td {
+  padding: 0;
+  vertical-align: top;
 }
-
-.pd-layout>thead>tr,
-.pd-layout>tfoot>tr {
-    height: 0;
+.pd-layout > thead > tr,
+.pd-layout > tfoot > tr {
+  height: 0;
 }
-
-.pd-layout>tbody>tr {
-    height: 100%;
+.pd-layout > tbody > tr {
+  height: 100%;
 }
 
 .pd-zone {
-    position: relative;
-    direction: ltr;
-    /* الإحداثيات من اليسار دائماً */
-    width: 100%;
-    overflow: hidden;
+  position: relative;
+  direction: ltr; /* الإحداثيات من اليسار دائماً */
+  width: 100%;
+  overflow: hidden;
 }
 
 .pd-item {
-    position: absolute;
-    direction: rtl;
-    line-height: 1.35;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  position: absolute;
+  direction: rtl;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-
 .pd-image img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* الجدول */
 .pd-tablewrap {
-    direction: rtl;
-    margin-bottom: 4mm;
+  direction: rtl;
+  margin-bottom: 4mm;
 }
-
 .pd-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--pd-fs);
-    table-layout: auto;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pd-fs);
+  table-layout: auto;
 }
-
 .pd-table th,
 .pd-table td {
-    border: 1px solid var(--pd-border);
-    padding: 1.1mm 1.5mm;
-    text-align: center;
-    vertical-align: middle;
-    overflow-wrap: normal;
-    /* الأرقام لا تنكسر، والجدول العريض يُصغَّر ليلائم الصفحة */
+  border: 1px solid var(--pd-border);
+  padding: 1.1mm 1.5mm;
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: normal; /* الأرقام لا تنكسر، والجدول العريض يُصغَّر ليلائم الصفحة */
 }
-
 .pd-table thead {
-    display: table-header-group;
+  display: table-header-group;
 }
-
 .pd-table tfoot {
-    display: table-row-group;
-}
-
-/* المجاميع مرة واحدة في آخر الجدول */
+  display: table-row-group;
+} /* المجاميع مرة واحدة في آخر الجدول */
 .pd-table thead th {
-    background: var(--pd-head-bg);
-    color: var(--pd-head-color);
-    font-weight: bold;
+  background: var(--pd-head-bg);
+  color: var(--pd-head-color);
+  font-weight: bold;
 }
-
 .pd-table tfoot td {
-    font-weight: bold;
-    background: #f3f3f3;
+  font-weight: bold;
+  background: #f3f3f3;
 }
-
 .pd-table tr {
-    break-inside: avoid;
-    page-break-inside: avoid;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
-
 .pd-zebra .pd-table tbody tr:nth-child(even) td {
-    background: #f6f8fb;
+  background: #f6f8fb;
 }
 
 /* توزيع الأعمدة على أوراق */
 .pd-newpage {
-    break-before: page;
-    page-break-before: always;
+  break-before: page;
+  page-break-before: always;
 }
-
 .pd-part {
-    font-size: 8pt;
-    color: #555;
-    margin-bottom: 1.5mm;
-    text-align: right;
+  font-size: 8pt;
+  color: #555;
+  margin-bottom: 1.5mm;
+  text-align: right;
+}
+.pd-measure {
+  position: absolute;
+  left: -99999px;
+  top: 0;
+  width: max-content;
+  visibility: hidden;
 }
 
-.pd-measure {
-    position: absolute;
-    left: -99999px;
-    top: 0;
-    width: max-content;
-    visibility: hidden;
+/* الأسطر المكدّسة داخل الخلية: السطر الفارغ يأخذ ارتفاع سطر ممتلئ، فتتحاذى الخلايا في الصف الواحد */
+.pd-table th,
+.pd-table td {
+  line-height: 1.45;
+}
+.pd-table td div,
+.pd-table td p {
+  min-height: 1.45em;
+}
+.pd-table td div:empty::before,
+.pd-table td p:empty::before {
+  content: "\00a0";
+}
+.pd-table td > div + div {
+  border-top: 1px dotted #bbb;
+}
+
+.pd-table td:empty::before {
+  content: "\00a0";
+}
+
+/* طبقة وسط الصفحة: تتكرر في كل صفحة مطبوعة */
+.pd-zone.pd-pagelayer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+.pd-wm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4mm;
+  direction: rtl;
+  text-align: center;
+}
+.pd-wm img {
+  display: block;
+  object-fit: contain;
+}
+.pd-wm-text {
+  white-space: pre-wrap;
+  line-height: 1.2;
+  font-family: Tahoma, Arial, sans-serif;
 }
