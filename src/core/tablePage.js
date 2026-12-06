@@ -132,7 +132,7 @@ export function createTablePage(cfg) {
 
     const el = document.createElement('section')
     el.id = cfg.id
-    el.className = 'page hidden'
+    el.className = 'page hidden table-page'
     el.innerHTML = `
     <h2 class="page-title">${cfg.title} <span class="dept-badge"></span></h2>
     <p class="print-meta"></p>

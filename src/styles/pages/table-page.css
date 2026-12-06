@@ -24,3 +24,37 @@
 .print-spacer {
   display: none;
 }
+
+/* الجدول أوسع ليتسع لرأس الجدول */
+.table-page .table-wrap table {
+  width: 100%;
+  min-width: 680px;
+}
+.table-page th {
+  white-space: nowrap;
+  padding: 12px 18px;
+}
+
+/* عمود «#» وعمود رقم الدليل: يتسعان تلقائياً بحسب أطول رقم فيهما
+   (3 خانات، 4 خانات، أو أكثر)، واسم الحساب يأخذ المساحة المتبقية */
+.table-page th:nth-child(1),
+.table-page td:nth-child(1),
+.table-page th:nth-child(2),
+.table-page td:nth-child(2) {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+  padding-inline: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.table-page th:nth-child(2),
+.table-page td:nth-child(2) {
+  min-width: 90px;
+}
+
+/* عمود الإجراءات بعرض أزراره فقط */
+.table-page th:last-child,
+.table-page td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
