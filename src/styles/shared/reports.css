@@ -58,7 +58,7 @@
 }
 
 /* حقل يُتجاهل (مثل التاريخ عند الكشف برقم) */
-.field.ignored>span {
+.field.ignored > span {
   color: #9aa4b0;
 }
 
@@ -86,4 +86,17 @@
 .table-wrap .rcrpt-table td {
   text-align: center;
   vertical-align: middle;
+}
+
+/* عمود # في الكشوفات يتسع تلقائياً بحسب أطول رقم */
+.table-wrap
+  table:not(.tb-table):not(.reg-table):not(.ledger-table)
+  th:first-child,
+.table-wrap
+  table:not(.tb-table):not(.reg-table):not(.ledger-table)
+  td:first-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+  padding-inline: 18px;
 }

@@ -71,7 +71,7 @@ el.innerHTML = `
     <table class="rcrpt-table">
       <thead>
         <tr>
-          <th>#</th>
+          <th class="c-seq" style="display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap">ت</th>
           <th class="c-docno">رقم الوصل</th>
           <th class="c-date">التاريخ</th>
           <th class="c-who">المستفيد</th>
@@ -138,10 +138,21 @@ function cell(text, className) {
   return td;
 }
 
+// خلية التسلسل «ت»: تظهر دائماً وتتسع بحسب عدد خانات آخر رقم (--seq-w)
+function seqCell(n) {
+  const td = document.createElement("td");
+  td.className = "c-seq";
+  td.style.cssText =
+    "display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap";
+  td.textContent = n;
+  return td;
+}
+
 // IBAN: سطر واحد من اليسار إلى اليمين، بعرض يكفي الرقم كاملاً
 function ibanCell(text) {
   const td = cell(text, "c-iban");
-  td.style.cssText = "width:240px;min-width:240px;white-space:nowrap;direction:ltr;text-align:center;overflow:hidden;text-overflow:ellipsis";
+  td.style.cssText =
+    "width:240px;min-width:240px;white-space:nowrap;direction:ltr;text-align:center;overflow:hidden;text-overflow:ellipsis";
   if (text) td.title = text;
   return td;
 }
@@ -247,16 +258,22 @@ function search() {
       (d) => d.method === wanted && d.date >= from && d.date <= to,
     );
   } else if (value) {
-    if (key === 'receiver' || key === 'cashier') {
+    if (key === "receiver" || key === "cashier") {
       // المستفيد أو أمين الصندوق: يكفي أن يحتوي الاسم على النص
       // (بغض النظر عن الهمزات والتاء المربوطة)
-      const field = key === 'receiver' ? 'receiverName' : 'cashierName'
-      const term = normalize(value)
-      docs = docs.filter((d) => normalize(d[field] ?? '').includes(term))
+      const field = key === "receiver" ? "receiverName" : "cashierName";
+      const term = normalize(value);
+      docs = docs.filter((d) => normalize(d[field] ?? "").includes(term));
     } else {
       // رقم الوصل أو رقم الصك: مطابقة تامة
-      const field = key === "cheque" ? "chequeNumber" : key === "iban" ? "ibanNumber" : "number";
-      const wanted = key === "iban" ? value.toUpperCase().replace(/\s/g, "") : value;
+      const field =
+        key === "cheque"
+          ? "chequeNumber"
+          : key === "iban"
+            ? "ibanNumber"
+            : "number";
+      const wanted =
+        key === "iban" ? value.toUpperCase().replace(/\s/g, "") : value;
       docs = docs.filter((d) => String(d[field] ?? "").trim() === wanted);
     }
   } else {
@@ -290,7 +307,10 @@ function summaryOf(docs) {
     const total = toMilli(doc.total);
     stats.count += 1;
     stats.total += total;
-    const kind = doc.method === "cheque" || doc.method === "transfer" ? doc.method : "cash";
+    const kind =
+      doc.method === "cheque" || doc.method === "transfer"
+        ? doc.method
+        : "cash";
     stats[kind] += total;
     byCurrency.set(doc.currency, stats);
   }
@@ -353,7 +373,7 @@ function accountsCell(lines) {
 function buildRow(doc, index) {
   const tr = document.createElement("tr");
   tr.append(
-    cell(index + 1),
+    seqCell(index + 1),
     cell(doc.number),
     cell(formatDate(doc.date)),
     cell(doc.receiverName),
@@ -390,6 +410,8 @@ function buildRow(doc, index) {
 }
 
 function renderTable(docs) {
+  const seqW = Math.max(56, String(docs.length).length * 12 + 32);
+  $("th.c-seq", el).closest("table").style.setProperty("--seq-w", `${seqW}px`);
   $(".count", el).textContent = `عدد الوصولات: ${docs.length}`;
   showEmpty(docs.length ? "" : "لا توجد وصولات مطابقة");
   renderSummary(docs);
@@ -522,12 +544,19 @@ $(".r-export", el).addEventListener("click", () => {
     tables: [
       {
         title: "ملخص المقبوضات",
-        head: ["العملة", "عدد الوصولات", "إجمالي المقبوض", "نقداً", "بصكوك", "بحوالات"],
+        head: [
+          "العملة",
+          "عدد الوصولات",
+          "إجمالي المقبوض",
+          "نقداً",
+          "بصكوك",
+          "بحوالات",
+        ],
         body: summary,
       },
       {
         head: [
-          "#",
+          "ت",
           "رقم الوصل",
           "التاريخ",
           "المستفيد",
@@ -553,7 +582,10 @@ $(".r-export", el).addEventListener("click", () => {
           Number(d.total) || 0,
           d.amountWords ?? "",
           (d.lines ?? [])
-            .map((l) => `${l.accountName || l.accountNumber} — ${fmtAmount(l.amount)}`)
+            .map(
+              (l) =>
+                `${l.accountName || l.accountNumber} — ${fmtAmount(l.amount)}`,
+            )
             .join("\n"),
         ]),
       },

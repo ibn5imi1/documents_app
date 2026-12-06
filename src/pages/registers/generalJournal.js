@@ -1,38 +1,38 @@
 // generalJournal
-import { state, DEPARTMENTS } from '../../core/state.js'
-import { loadRows, loadVisible } from '../../core/storage.js'
-import { $, toLatin } from '../../core/utils.js'
-import { formatDate } from '../../core/dates.js'
-import { createDateField } from '../../core/datePicker.js'
-import { createLoader, createRowRenderer } from '../../core/loader.js'
-import { exportToExcel } from '../../core/excelExport.js'
-import { STORE_KEY as PAYMENT_STORE } from '../documents/payment.js'
-import { STORE_KEY as JOURNAL_STORE } from '../documents/journal.js'
+import { state, DEPARTMENTS } from "../../core/state.js";
+import { loadRows, loadVisible } from "../../core/storage.js";
+import { $, toLatin } from "../../core/utils.js";
+import { formatDate } from "../../core/dates.js";
+import { createDateField } from "../../core/datePicker.js";
+import { createLoader, createRowRenderer } from "../../core/loader.js";
+import { exportToExcel } from "../../core/excelExport.js";
+import { STORE_KEY as PAYMENT_STORE } from "../documents/payment.js";
+import { STORE_KEY as JOURNAL_STORE } from "../documents/journal.js";
 
-const ACCOUNTS_STORE = 'accounts' // الدليل المحاسبي (مشترك لكل الأقسام)
+const ACCOUNTS_STORE = "accounts"; // الدليل المحاسبي (مشترك لكل الأقسام)
 
 // نص "مذكورين" عند اختيار إظهار التفاصيل = من مذكورين
-const MANY_DEBIT = 'من مذكورين'
-const MANY_CREDIT = 'إلى مذكورين'
+const MANY_DEBIT = "من مذكورين";
+const MANY_CREDIT = "إلى مذكورين";
 
 // أعمدة السجل الثابتة (الأرقام = العرض بالبكسل)
 const FIXED_COLUMNS = [
-  { cls: 'c-seq', label: 'ت', width: 60 },
-  { cls: 'c-date', label: 'التاريخ', width: 105 },
-  { cls: 'c-debit', label: 'من', width: 400 },
-  { cls: 'c-credit', label: 'إلى', width: 400 },
-  { cls: 'c-stmt', label: 'البيان', width: 400 },
-  { cls: 'c-cheque', label: 'رقم الصك', width: 70 },
-  { cls: 'c-pay', label: 'مستند الصرف', width: 70 },
-  { cls: 'c-jv', label: 'مستند القيد', width: 70 },
-  { cls: 'c-type', label: 'النوع', width: 150 },
-  { cls: 'c-jseq', label: 'ت اليومية', width: 70 },
-  { cls: 'c-amount', label: 'مبلغ المعاملة', width: 140 },
-]
-const ROOT_COL_WIDTH = 130 // عرض كل عمود (مدين أو دائن) داخل مجموعة الجذر
+  { cls: "c-seq", label: "ت", width: 60 },
+  { cls: "c-date", label: "التاريخ", width: 105 },
+  { cls: "c-debit", label: "من", width: 800 },
+  { cls: "c-credit", label: "إلى", width: 800 },
+  { cls: "c-stmt", label: "البيان", width: 400 },
+  { cls: "c-cheque", label: "رقم الصك", width: 70 },
+  { cls: "c-pay", label: "مستند الصرف", width: 70 },
+  { cls: "c-jv", label: "مستند القيد", width: 70 },
+  { cls: "c-type", label: "النوع", width: 150 },
+  { cls: "c-jseq", label: "ت اليومية", width: 70 },
+  { cls: "c-amount", label: "مبلغ المعاملة", width: 140 },
+];
+const ROOT_COL_WIDTH = 130; // عرض كل عمود (مدين أو دائن) داخل مجموعة الجذر
 
 // الجذر = أول رقمين من رقم الدليل
-const rootOf = (accNumber) => String(accNumber ?? '').slice(0, 2)
+const rootOf = (accNumber) => String(accNumber ?? "").slice(0, 2);
 
 /* ================== مصادر السجل ================== */
 // كل نوع مستند له دالة تحوّل مستنداته إلى أسطر السجل.
@@ -42,34 +42,34 @@ function paymentEntries(accountName, cancelled) {
   return loadVisible(PAYMENT_STORE, state.dept)
     .filter((doc) => Boolean(doc.cancelled) === cancelled)
     .map((doc) => {
-      const lines = doc.lines ?? []
+      const lines = doc.lines ?? [];
 
       // مجموع المدين والدائن لكل جذر (كل سطر يُحسب تحت جذره حتى لو تعددت الجذور في المستند)
-      const rootTotals = new Map()
+      const rootTotals = new Map();
       for (const line of lines) {
-        const root = rootOf(line.accountNumber)
-        if (!root) continue
-        const total = rootTotals.get(root) ?? { debit: 0, credit: 0 }
-        total.debit += Number(line.debit) || 0
-        total.credit += Number(line.credit) || 0
-        rootTotals.set(root, total)
+        const root = rootOf(line.accountNumber);
+        if (!root) continue;
+        const total = rootTotals.get(root) ?? { debit: 0, credit: 0 };
+        total.debit += Number(line.debit) || 0;
+        total.credit += Number(line.credit) || 0;
+        rootTotals.set(root, total);
       }
 
       return {
         id: doc.id,
-        date: doc.date ?? '',
-        type: cancelled ? 'مستند صرف بطال' : 'مستند صرف',
+        date: doc.date ?? "",
+        type: cancelled ? "مستند صرف بطال" : "مستند صرف",
         debitNames: lines.filter((l) => l.debit > 0).map(accountName),
         creditNames: lines.filter((l) => l.credit > 0).map(accountName),
-        statement: doc.statement ?? '',
-        chequeNumber: doc.chequeNumber ?? '',
+        statement: doc.statement ?? "",
+        chequeNumber: doc.chequeNumber ?? "",
         payNo: doc.number, // مستند الصرف
-        jvNo: '', // مستند القيد (لا ينطبق على مستند الصرف)
-        journalNo: doc.journalNumber ?? '', // ت اليومية
+        jvNo: "", // مستند القيد (لا ينطبق على مستند الصرف)
+        journalNo: doc.journalNumber ?? "", // ت اليومية
         amount: doc.totalDebit,
         rootTotals,
-      }
-    })
+      };
+    });
 }
 
 // مستندات القيد: تظهر بكل أنواعها (يومية، افتتاحي، ختامي، غلق...) ويظهر نوع كل مستند
@@ -77,44 +77,44 @@ function journalEntries(accountName, cancelled) {
   return loadVisible(JOURNAL_STORE, state.dept)
     .filter((doc) => Boolean(doc.cancelled) === cancelled)
     .map((doc) => {
-      const lines = doc.lines ?? []
+      const lines = doc.lines ?? [];
 
       // مجموع المدين والدائن لكل جذر
-      const rootTotals = new Map()
+      const rootTotals = new Map();
       for (const line of lines) {
-        const root = rootOf(line.accountNumber)
-        if (!root) continue
-        const total = rootTotals.get(root) ?? { debit: 0, credit: 0 }
-        total.debit += Number(line.debit) || 0
-        total.credit += Number(line.credit) || 0
-        rootTotals.set(root, total)
+        const root = rootOf(line.accountNumber);
+        if (!root) continue;
+        const total = rootTotals.get(root) ?? { debit: 0, credit: 0 };
+        total.debit += Number(line.debit) || 0;
+        total.credit += Number(line.credit) || 0;
+        rootTotals.set(root, total);
       }
 
-      const type = doc.type ?? 'مستند قيد'
+      const type = doc.type ?? "مستند قيد";
 
       return {
         id: doc.id,
-        date: doc.date ?? '',
+        date: doc.date ?? "",
         type: cancelled ? `${type} بطال` : type,
         debitNames: lines.filter((l) => l.debit > 0).map(accountName),
         creditNames: lines.filter((l) => l.credit > 0).map(accountName),
-        statement: doc.statement ?? '',
-        chequeNumber: '', // لا ينطبق على مستند القيد
-        payNo: '', // مستند الصرف (لا ينطبق على مستند القيد)
+        statement: doc.statement ?? "",
+        chequeNumber: "", // لا ينطبق على مستند القيد
+        payNo: "", // مستند الصرف (لا ينطبق على مستند القيد)
         jvNo: doc.number, // مستند القيد
-        journalNo: doc.journalNumber ?? '', // ت اليومية
+        journalNo: doc.journalNumber ?? "", // ت اليومية
         amount: doc.totalDebit,
         rootTotals,
-      }
-    })
+      };
+    });
 }
 
-const SOURCES = [paymentEntries, journalEntries]
+const SOURCES = [paymentEntries, journalEntries];
 
 /* ================== بناء الصفحة ================== */
-const el = document.createElement('section')
-el.id = 'page-general-journal'
-el.className = 'page hidden'
+const el = document.createElement("section");
+el.id = "page-general-journal";
+el.className = "page hidden";
 el.innerHTML = `
   <h2 class="page-title">سجل اليومية العامة <span class="dept-badge"></span></h2>
 
@@ -163,90 +163,97 @@ el.innerHTML = `
     </table>
     <p class="empty"></p>
   </div>
-`
+`;
 
-const table = $('.reg-table', el)
-const tbody = $('tbody', el)
-const fromField = createDateField()
-const toField = createDateField()
-$('.host-from', el).appendChild(fromField.el)
-$('.host-to', el).appendChild(toField.el)
+const table = $(".reg-table", el);
+const tbody = $("tbody", el);
+const fromField = createDateField();
+const toField = createDateField();
+$(".host-from", el).appendChild(fromField.el);
+$(".host-to", el).appendChild(toField.el);
 
 // لودر عند كثرة المستندات
-const loader = createLoader($('.table-wrap', el))
-const drawRows = createRowRenderer({ tbody, loader })
+const loader = createLoader($(".table-wrap", el));
+const drawRows = createRowRenderer({ tbody, loader });
 
-let mode = 'normal' // normal | cancelled
-let searched = false
-let errorTimer = null
-let fiscalYear = '' // السنة المالية المعتمدة في آخر عرض (للطباعة لاحقاً)
-let lastView = null // { entries, roots } آخر سجل معروض (للتصدير)
-let lastPeriod = '' // نص الفترة في آخر عرض (للتصدير)
+let mode = "normal"; // normal | cancelled
+let searched = false;
+let errorTimer = null;
+let fiscalYear = ""; // السنة المالية المعتمدة في آخر عرض (للطباعة لاحقاً)
+let lastView = null; // { entries, roots } آخر سجل معروض (للتصدير)
+let lastPeriod = ""; // نص الفترة في آخر عرض (للتصدير)
 
 /* ================== أدوات ================== */
 function showError(text) {
-  const box = $('.form-error', el)
-  box.textContent = text
-  clearTimeout(errorTimer)
-  if (text) errorTimer = setTimeout(() => (box.textContent = ''), 6000)
+  const box = $(".form-error", el);
+  box.textContent = text;
+  clearTimeout(errorTimer);
+  if (text) errorTimer = setTimeout(() => (box.textContent = ""), 6000);
 }
 
 function showEmpty(text) {
-  const empty = $('.empty', el)
-  empty.textContent = text ?? ''
-  empty.classList.toggle('hidden', !text)
+  const empty = $(".empty", el);
+  empty.textContent = text ?? "";
+  empty.classList.toggle("hidden", !text);
 }
 
 function cell(text, className) {
-  const td = document.createElement('td')
-  td.textContent = text ?? ''
-  if (className) td.className = className
-  return td
+  const td = document.createElement("td");
+  td.textContent = text ?? "";
+  if (className) td.className = className;
+  return td;
 }
 
 // خلية فيها عدة أسماء: كل اسم في سطر مستقل تحت الآخر
 function namesCell(names) {
-  const td = document.createElement('td')
+  const td = document.createElement("td");
   for (const name of names) {
-    const line = document.createElement('div')
-    line.className = 'acc-line'
-    line.textContent = name
-    td.append(line)
+    const line = document.createElement("div");
+    line.className = "acc-line";
+    line.textContent = name;
+    td.append(line);
   }
-  return td
+  return td;
 }
 
 // جهة المدين أو الدائن: كل التفاصيل، أو "مذكورين" إذا كان فيها سطران فأكثر
 function sideCell(names, detailMode, manyText) {
-  return namesCell(detailMode === 'many' && names.length > 1 ? [manyText] : names)
+  return namesCell(
+    detailMode === "many" && names.length > 1 ? [manyText] : names,
+  );
 }
 
 // مقارنة نصية عادية (للتواريخ بصيغة 2026-11-19)
-const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // مقارنة رقمية ذكية (للأرقام مثل 2 قبل 10)
-const compareNumeric = (a, b) => a.localeCompare(b, undefined, { numeric: true })
-const fmtAmount = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 3 })
+const compareNumeric = (a, b) =>
+  a.localeCompare(b, undefined, { numeric: true });
+const fmtAmount = (n) =>
+  Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 
 /* ================== الترتيب ================== */
 function sortEntries(entries, sortKey) {
-  const [field, direction] = sortKey.split('-') // مثل date-asc أو pay-desc
-  const sign = direction === 'desc' ? -1 : 1
+  const [field, direction] = sortKey.split("-"); // مثل date-asc أو pay-desc
+  const sign = direction === "desc" ? -1 : 1;
 
   return entries.sort((a, b) => {
-    if (field === 'date') {
-      return (compareText(a.date, b.date) || a.id - b.id) * sign
+    if (field === "date") {
+      return (compareText(a.date, b.date) || a.id - b.id) * sign;
     }
 
     // حسب مستند الصرف أو مستند القيد: من لا يملك رقماً يبقى في الآخر في الاتجاهين
-    const key = field === 'jv' ? 'jvNo' : 'payNo'
-    const pa = String(a[key] ?? '').trim()
-    const pb = String(b[key] ?? '').trim()
-    if (!pa && pb) return 1
-    if (pa && !pb) return -1
+    const key = field === "jv" ? "jvNo" : "payNo";
+    const pa = String(a[key] ?? "").trim();
+    const pb = String(b[key] ?? "").trim();
+    if (!pa && pb) return 1;
+    if (pa && !pb) return -1;
 
     // عند تساوي الرقم نرتب بالتاريخ. والتنازلي عكس التصاعدي تماماً
-    return (compareNumeric(pa, pb) || compareText(a.date, b.date) || a.id - b.id) * sign
-  })
+    return (
+      (compareNumeric(pa, pb) || compareText(a.date, b.date) || a.id - b.id) *
+      sign
+    );
+  });
 }
 
 /* ================== رأس الجدول ================== */
@@ -254,215 +261,229 @@ function sortEntries(entries, sortKey) {
 // لكل جذر مجموعة أعمدة: الاسم / الرقم في الأعلى، وتحته مدين ودائن
 function renderHeader(roots) {
   // عرض الأعمدة
+  // عمود «ت» يتسع بحسب عدد خانات آخر تسلسل
+  const seqWidth = Math.max(
+    60,
+    String(lastView?.entries.length ?? 0).length * 12 + 32,
+  );
   const widths = [
-    ...FIXED_COLUMNS.map((c) => c.width),
+    ...FIXED_COLUMNS.map((c) => (c.cls === "c-seq" ? seqWidth : c.width)),
     ...roots.flatMap(() => [ROOT_COL_WIDTH, ROOT_COL_WIDTH]),
-  ]
-  const colgroup = $('colgroup', table)
-  colgroup.replaceChildren()
+  ];
+  const colgroup = $("colgroup", table);
+  colgroup.replaceChildren();
   for (const width of widths) {
-    const col = document.createElement('col')
-    col.style.width = `${width}px`
-    colgroup.append(col)
+    const col = document.createElement("col");
+    col.style.width = `${width}px`;
+    colgroup.append(col);
   }
-  table.style.width = `${widths.reduce((sum, w) => sum + w, 0)}px`
+  table.style.width = `${widths.reduce((sum, w) => sum + w, 0)}px`;
 
   // الصف الأول: الأعمدة الثابتة (تمتد على صفين) + اسم كل جذر
-  const thead = $('thead', table)
-  thead.replaceChildren()
-  const row1 = document.createElement('tr')
-  const row2 = document.createElement('tr')
-  const span = roots.length ? 2 : 1
+  const thead = $("thead", table);
+  thead.replaceChildren();
+  const row1 = document.createElement("tr");
+  const row2 = document.createElement("tr");
+  const span = roots.length ? 2 : 1;
 
   for (const column of FIXED_COLUMNS) {
-    const th = document.createElement('th')
-    th.className = column.cls
-    th.rowSpan = span
-    th.textContent = column.label
-    row1.append(th)
+    const th = document.createElement("th");
+    th.className = column.cls;
+    th.rowSpan = span;
+    th.textContent = column.label;
+    row1.append(th);
   }
 
   for (const { root, name } of roots) {
-    const group = document.createElement('th')
-    group.className = 'root-head'
-    group.colSpan = 2
+    const group = document.createElement("th");
+    group.className = "root-head";
+    group.colSpan = 2;
     // الاسم ثم الرقم: الأصول غير المتداولة / 11
     // (إذا لم يوجد حساب بهذا الرقم في الدليل يظهر الرقم وحده)
-    group.textContent = name === root ? root : `${name} / ${root}`
-    row1.append(group)
+    group.textContent = name === root ? root : `${name} / ${root}`;
+    row1.append(group);
 
     // الصف الثاني: مدين | دائن
-    for (const label of ['مدين', 'دائن']) {
-      const sub = document.createElement('th')
-      sub.textContent = label
-      row2.append(sub)
+    for (const label of ["مدين", "دائن"]) {
+      const sub = document.createElement("th");
+      sub.textContent = label;
+      row2.append(sub);
     }
   }
 
-  thead.append(row1)
-  if (roots.length) thead.append(row2)
+  thead.append(row1);
+  if (roots.length) thead.append(row2);
 }
 
 /* ================== السجل ================== */
 function search() {
-  showError('')
-  const from = fromField.getValue()
-  const to = toField.getValue()
-  const year = toLatin($('.g-year', el).value).trim()
+  showError("");
+  const from = fromField.getValue();
+  const to = toField.getValue();
+  const year = toLatin($(".g-year", el).value).trim();
 
   // الحقول الثلاثة إلزامية
-  if (!from) return showError('اختر تاريخ البداية (من تاريخ)')
-  if (!to) return showError('اختر تاريخ النهاية (إلى تاريخ)')
-  if (!year) return showError('أدخل السنة المالية')
-  if (!/^\d{4}$/.test(year)) return showError('السنة المالية يجب أن تكون أربعة أرقام، مثل 2022')
-  if (from > to) return showError('تاريخ البداية يجب أن يكون قبل تاريخ النهاية')
+  if (!from) return showError("اختر تاريخ البداية (من تاريخ)");
+  if (!to) return showError("اختر تاريخ النهاية (إلى تاريخ)");
+  if (!year) return showError("أدخل السنة المالية");
+  if (!/^\d{4}$/.test(year))
+    return showError("السنة المالية يجب أن تكون أربعة أرقام، مثل 2022");
+  if (from > to)
+    return showError("تاريخ البداية يجب أن يكون قبل تاريخ النهاية");
 
   // أسماء الحسابات من الدليل المحاسبي الحالي (والاسم المحفوظ في المستند إن لم يوجد)
-  const accounts = new Map(loadRows(ACCOUNTS_STORE, 'all').map((r) => [r.number, r.name]))
+  const accounts = new Map(
+    loadRows(ACCOUNTS_STORE, "all").map((r) => [r.number, r.name]),
+  );
   const accountName = (line) =>
-    accounts.get(line.accountNumber) ?? (line.accountName || line.accountNumber || 'بدون حساب')
+    accounts.get(line.accountNumber) ??
+    (line.accountName || line.accountNumber || "بدون حساب");
 
   // السجل يعتمد على الفترة فقط. السنة المالية لا تفلتر شيئاً
-  const cancelled = mode === 'cancelled'
-  const entries = SOURCES.flatMap((load) => load(accountName, cancelled))
-    .filter((e) => e.date >= from && e.date <= to)
+  const cancelled = mode === "cancelled";
+  const entries = SOURCES.flatMap((load) =>
+    load(accountName, cancelled),
+  ).filter((e) => e.date >= from && e.date <= to);
 
   // ت: تسلسل المستندات بالترتيب الزمني، ويبقى لكل مستند مهما تغيّر الترتيب المعروض
-  entries.sort((a, b) => compareText(a.date, b.date) || a.id - b.id)
-  entries.forEach((entry, index) => (entry.seq = index + 1))
+  entries.sort((a, b) => compareText(a.date, b.date) || a.id - b.id);
+  entries.forEach((entry, index) => (entry.seq = index + 1));
 
   // ثم الترتيب الذي اختاره المستخدم
-  sortEntries(entries, $('.g-sort', el).value)
+  sortEntries(entries, $(".g-sort", el).value);
 
   // الجذور الموجودة في المستندات المعروضة: لكل جذر مجموعة أعمدة
   const roots = [...new Set(entries.flatMap((e) => [...e.rootTotals.keys()]))]
     .sort(compareText)
-    .map((root) => ({ root, name: accounts.get(root) ?? root }))
+    .map((root) => ({ root, name: accounts.get(root) ?? root }));
 
-  fiscalYear = year
-  lastView = { entries, roots }
-  lastPeriod = `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`
-  searched = true
-  renderTable(entries, roots)
+  fiscalYear = year;
+  lastView = { entries, roots };
+  lastPeriod = `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`;
+  searched = true;
+  renderTable(entries, roots);
 }
 
 function buildRow(entry, roots, detailMode) {
-  const tr = document.createElement('tr')
+  const tr = document.createElement("tr");
   tr.append(
     cell(entry.seq),
     cell(formatDate(entry.date)),
     sideCell(entry.debitNames, detailMode, MANY_DEBIT),
     sideCell(entry.creditNames, detailMode, MANY_CREDIT),
-    cell(entry.statement, 'c-stmt'),
+    cell(entry.statement, "c-stmt"),
     cell(entry.chequeNumber),
     cell(entry.payNo),
     cell(entry.jvNo),
     cell(entry.type),
     cell(entry.journalNo),
-    cell(fmtAmount(entry.amount))
-  )
+    cell(fmtAmount(entry.amount)),
+  );
 
   // أعمدة الجذور: مجموع المدين ومجموع الدائن تحت جذر المستند
   for (const { root } of roots) {
-    const total = entry.rootTotals.get(root)
+    const total = entry.rootTotals.get(root);
     tr.append(
-      cell(total?.debit ? fmtAmount(total.debit) : ''),
-      cell(total?.credit ? fmtAmount(total.credit) : '')
-    )
+      cell(total?.debit ? fmtAmount(total.debit) : ""),
+      cell(total?.credit ? fmtAmount(total.credit) : ""),
+    );
   }
 
-  return tr
+  return tr;
 }
 
 // مجاميع أسفل السجل: مبلغ المعاملة، ومدين ودائن كل جذر
-const toMilli = (n) => Math.round((Number(n) || 0) * 1000)
+const toMilli = (n) => Math.round((Number(n) || 0) * 1000);
 
 function computeTotals(entries, roots) {
-  const amount = entries.reduce((sum, e) => sum + toMilli(e.amount), 0)
+  const amount = entries.reduce((sum, e) => sum + toMilli(e.amount), 0);
   const perRoot = roots.map(({ root }) => {
-    let debit = 0
-    let credit = 0
+    let debit = 0;
+    let credit = 0;
     for (const e of entries) {
-      const t = e.rootTotals.get(root)
-      if (!t) continue
-      debit += toMilli(t.debit)
-      credit += toMilli(t.credit)
+      const t = e.rootTotals.get(root);
+      if (!t) continue;
+      debit += toMilli(t.debit);
+      credit += toMilli(t.credit);
     }
-    return { debit: debit / 1000, credit: credit / 1000 }
-  })
-  return { amount: amount / 1000, perRoot }
+    return { debit: debit / 1000, credit: credit / 1000 };
+  });
+  return { amount: amount / 1000, perRoot };
 }
 
 function renderFooter(entries, roots) {
-  const tfoot = $('tfoot', table)
-  tfoot.replaceChildren()
-  if (!entries.length) return
+  const tfoot = $("tfoot", table);
+  tfoot.replaceChildren();
+  if (!entries.length) return;
 
-  const totals = computeTotals(entries, roots)
-  const tr = document.createElement('tr')
-  tr.className = 'row-total'
+  const totals = computeTotals(entries, roots);
+  const tr = document.createElement("tr");
+  tr.className = "row-total";
 
-  const label = cell('المجموع', 't-label')
-  label.colSpan = FIXED_COLUMNS.length - 1
-  tr.append(label, cell(fmtAmount(totals.amount), 'num'))
+  const label = cell("المجموع", "t-label");
+  label.colSpan = FIXED_COLUMNS.length - 1;
+  tr.append(label, cell(fmtAmount(totals.amount), "num"));
   for (const t of totals.perRoot) {
-    tr.append(cell(fmtAmount(t.debit), 'num'), cell(fmtAmount(t.credit), 'num'))
+    tr.append(
+      cell(fmtAmount(t.debit), "num"),
+      cell(fmtAmount(t.credit), "num"),
+    );
   }
-  tfoot.append(tr)
+  tfoot.append(tr);
 }
 
 function renderTable(entries, roots) {
-  const detailMode = $('.g-detail', el).value
-  const kind = mode === 'cancelled' ? 'المستندات البطالة — ' : ''
+  const detailMode = $(".g-detail", el).value;
+  const kind = mode === "cancelled" ? "المستندات البطالة — " : "";
 
-  renderHeader(roots)
-  $('.count', el).textContent =
-    `${kind}السنة المالية: ${fiscalYear} — عدد المستندات: ${entries.length}`
-  showEmpty(entries.length ? '' : 'لا توجد مستندات في هذه الفترة')
+  renderHeader(roots);
+  $(".count", el).textContent =
+    `${kind}السنة المالية: ${fiscalYear} — عدد المستندات: ${entries.length}`;
+  showEmpty(entries.length ? "" : "لا توجد مستندات في هذه الفترة");
 
   // الرسم على دفعات مع لودر إذا كانت المستندات كثيرة
-  drawRows(entries, (entry) => buildRow(entry, roots, detailMode))
-  renderFooter(entries, roots)
+  drawRows(entries, (entry) => buildRow(entry, roots, detailMode));
+  renderFooter(entries, roots);
 }
 
 function clearFilters() {
-  $('.g-year', el).value = ''
-  $('.g-sort', el).value = 'date-asc'
-  $('.g-detail', el).value = 'all'
-  fromField.setValue('')
-  toField.setValue('')
-  showError('')
-  fiscalYear = ''
-  searched = false
-  lastView = null
-  renderHeader([])
-  drawRows([], () => null)
-  $('tfoot', table).replaceChildren()
-  $('.count', el).textContent = ''
-  showEmpty('اختر الفترة وأدخل السنة المالية ثم اضغط «عرض»')
+  $(".g-year", el).value = "";
+  $(".g-sort", el).value = "date-asc";
+  $(".g-detail", el).value = "all";
+  fromField.setValue("");
+  toField.setValue("");
+  showError("");
+  fiscalYear = "";
+  searched = false;
+  lastView = null;
+  renderHeader([]);
+  drawRows([], () => null);
+  $("tfoot", table).replaceChildren();
+  $(".count", el).textContent = "";
+  showEmpty("اختر الفترة وأدخل السنة المالية ثم اضغط «عرض»");
 }
 
 /* ================== الأحداث ================== */
-$('.g-show', el).addEventListener('click', search)
-$('.g-clear', el).addEventListener('click', clearFilters)
-$('.g-year', el).addEventListener('input', (e) => {
-  e.target.value = toLatin(e.target.value).replace(/\D/g, '')
-})
-$('.g-year', el).addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') search()
-})
+$(".g-show", el).addEventListener("click", search);
+$(".g-clear", el).addEventListener("click", clearFilters);
+$(".g-year", el).addEventListener("input", (e) => {
+  e.target.value = toLatin(e.target.value).replace(/\D/g, "");
+});
+$(".g-year", el).addEventListener("keydown", (e) => {
+  if (e.key === "Enter") search();
+});
 
 // تصدير السجل المعروض إلى Excel (بنفس الأعمدة ومجموعات الجذور)
-$('.g-export', el).addEventListener('click', () => {
+$(".g-export", el).addEventListener("click", () => {
   if (!searched || !lastView?.entries.length) {
-    return showError('اعرض السجل أولاً (لا توجد بيانات للتصدير)')
+    return showError("اعرض السجل أولاً (لا توجد بيانات للتصدير)");
   }
 
-  const { entries, roots } = lastView
-  const detailMode = $('.g-detail', el).value
+  const { entries, roots } = lastView;
+  const detailMode = $(".g-detail", el).value;
   const side = (names, many) =>
-    (detailMode === 'many' && names.length > 1 ? [many] : names).join('\n')
-  const span = roots.length ? 2 : 1
+    (detailMode === "many" && names.length > 1 ? [many] : names).join("\n");
+  const span = roots.length ? 2 : 1;
 
   // العناوين: الأعمدة الثابتة تمتد على صفين، ولكل جذر مجموعة (مدين / دائن)
   const head1 = [
@@ -471,8 +492,10 @@ $('.g-export', el).addEventListener('click', () => {
       v: name === root ? root : `${name} / ${root}`,
       colSpan: 2,
     })),
-  ]
-  const head = roots.length ? [head1, roots.flatMap(() => ['مدين', 'دائن'])] : [head1]
+  ];
+  const head = roots.length
+    ? [head1, roots.flatMap(() => ["مدين", "دائن"])]
+    : [head1];
 
   const body = entries.map((e) => [
     e.seq,
@@ -487,71 +510,79 @@ $('.g-export', el).addEventListener('click', () => {
     e.journalNo,
     Number(e.amount) || 0,
     ...roots.flatMap(({ root }) => {
-      const t = e.rootTotals.get(root)
-      return [t?.debit ? t.debit : '', t?.credit ? t.credit : '']
+      const t = e.rootTotals.get(root);
+      return [t?.debit ? t.debit : "", t?.credit ? t.credit : ""];
     }),
-  ])
+  ]);
 
-  const kind = mode === 'cancelled' ? ' — المستندات البطالة' : ''
+  const kind = mode === "cancelled" ? " — المستندات البطالة" : "";
   exportToExcel({
     fileName: `سجل اليومية العامة${kind}`,
-    sheetName: 'سجل اليومية العامة',
+    sheetName: "سجل اليومية العامة",
     title: `سجل اليومية العامة${kind}`,
-    notes: [`القسم: ${DEPARTMENTS[state.dept]}`, lastPeriod, $('.count', el).textContent].filter(Boolean),
+    notes: [
+      `القسم: ${DEPARTMENTS[state.dept]}`,
+      lastPeriod,
+      $(".count", el).textContent,
+    ].filter(Boolean),
     widths: [
       ...FIXED_COLUMNS.map((c) => Math.max(8, Math.round(c.width / 7))),
       ...roots.flatMap(() => [18, 18]),
     ],
     freezeHeader: true,
     tables: [{ head, body, foot: [exportFoot(entries, roots)] }],
-  })
-})
+  });
+});
 
 // صف المجاميع في Excel
 function exportFoot(entries, roots) {
-  const totals = computeTotals(entries, roots)
+  const totals = computeTotals(entries, roots);
   return [
-    { v: 'المجموع', colSpan: FIXED_COLUMNS.length - 1, align: 'right' },
+    { v: "المجموع", colSpan: FIXED_COLUMNS.length - 1, align: "right" },
     totals.amount,
     ...totals.perRoot.flatMap((t) => [t.debit, t.credit]),
-  ]
+  ];
 }
 
 // تغيير الترتيب أو إظهار التفاصيل بعد عرض السجل يحدّثه فوراً
-$('.g-sort', el).addEventListener('change', () => {
-  if (searched) search()
-})
-$('.g-detail', el).addEventListener('change', () => {
-  if (searched) search()
-})
+$(".g-sort", el).addEventListener("change", () => {
+  if (searched) search();
+});
+$(".g-detail", el).addEventListener("change", () => {
+  if (searched) search();
+});
 
 // التبويبان: سجل المستندات العادية، أو سجل المستندات البطالة
-el.querySelectorAll('.tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    mode = tab.dataset.mode
-    el.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab))
-    if (searched) search()
-  })
-})
+el.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    mode = tab.dataset.mode;
+    el.querySelectorAll(".tab").forEach((t) =>
+      t.classList.toggle("active", t === tab),
+    );
+    if (searched) search();
+  });
+});
 
 /* ================== واجهة الصفحة ================== */
 function render() {
-  $('.dept-badge', el).textContent = DEPARTMENTS[state.dept]
-  if (searched) search() // تحديث النتائج (بعد تغيير قسم أو تعديل مستند)
+  $(".dept-badge", el).textContent = DEPARTMENTS[state.dept];
+  if (searched) search(); // تحديث النتائج (بعد تغيير قسم أو تعديل مستند)
 }
 
 function reset() {
-  mode = 'normal'
-  el.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === 'normal'))
-  clearFilters()
+  mode = "normal";
+  el.querySelectorAll(".tab").forEach((t) =>
+    t.classList.toggle("active", t.dataset.mode === "normal"),
+  );
+  clearFilters();
 }
 
-reset()
+reset();
 
 export default {
-  id: 'page-general-journal',
+  id: "page-general-journal",
   el,
   render,
   reset,
   getFiscalYear: () => fiscalYear, // سنستعملها عند بناء الطباعة
-}
+};

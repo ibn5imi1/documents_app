@@ -71,7 +71,7 @@ el.innerHTML = `
     <table class="jrpt-table">
       <thead>
         <tr>
-          <th>#</th>
+          <th class="c-seq" style="display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap">ت</th>
           <th class="c-docno">رقم المستند</th>
           <th class="c-type">النوع</th>
           <th class="c-date">التاريخ</th>
@@ -124,7 +124,9 @@ const typesPicker = createMultiSelect({
 $(".host-types", el).appendChild(typesPicker.el);
 
 // عند إضافة نوع قيد جديد من «إضافات» تظهر الأنواع محدَّثة
-window.addEventListener('settings-changed', () => typesPicker.setOptions(ENTRY_TYPES))
+window.addEventListener("settings-changed", () =>
+  typesPicker.setOptions(ENTRY_TYPES),
+);
 
 // لودر عند كثرة المستندات
 const loader = createLoader($(".table-wrap", el));
@@ -148,6 +150,16 @@ function cell(text, className) {
   const td = document.createElement("td");
   td.textContent = text ?? "";
   if (className) td.className = className;
+  return td;
+}
+
+// خلية التسلسل «ت»: تظهر دائماً وتتسع بحسب عدد خانات آخر رقم (--seq-w)
+function seqCell(n) {
+  const td = document.createElement("td");
+  td.className = "c-seq";
+  td.style.cssText =
+    "display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap";
+  td.textContent = n;
   return td;
 }
 
@@ -273,7 +285,7 @@ function search() {
 function buildRow(doc, index) {
   const tr = document.createElement("tr");
   tr.append(
-    cell(index + 1),
+    seqCell(index + 1),
     cell(doc.number),
     cell(doc.type),
     cell(formatDate(doc.date)),
@@ -307,6 +319,8 @@ function buildRow(doc, index) {
 }
 
 function renderTable(docs) {
+  const seqW = Math.max(56, String(docs.length).length * 12 + 32);
+  $("th.c-seq", el).closest("table").style.setProperty("--seq-w", `${seqW}px`);
   $(".count", el).textContent = `عدد المستندات: ${docs.length}`;
   showEmpty(docs.length ? "" : "لا توجد مستندات مطابقة");
   drawRows(docs, buildRow);
@@ -432,7 +446,7 @@ $(".r-export", el).addEventListener("click", () => {
     tables: [
       {
         head: [
-          "#",
+          "ت",
           "رقم المستند",
           "النوع",
           "التاريخ",

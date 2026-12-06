@@ -1,20 +1,25 @@
 // paymentReport
-import { state, DEPARTMENTS } from '../../core/state.js'
-import { loadRows, saveRows, loadVisible } from '../../core/storage.js'
-import { $, toLatin } from '../../core/utils.js'
-import { formatDate } from '../../core/dates.js'
-import { createDateField } from '../../core/datePicker.js'
-import { navigate } from '../../core/nav.js'
-import { createLoader, createRowRenderer } from '../../core/loader.js'
-import { showToast } from '../../core/toast.js'
-import payment, { STORE_KEY, numbering } from '../documents/payment.js'
-import { exportToExcel } from '../../core/excelExport.js'
-const SEARCH_FIELDS = { number: 'number', cheque: 'chequeNumber', journal: 'journalNumber' }
+import { state, DEPARTMENTS } from "../../core/state.js";
+import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
+import { $, toLatin } from "../../core/utils.js";
+import { formatDate } from "../../core/dates.js";
+import { createDateField } from "../../core/datePicker.js";
+import { navigate } from "../../core/nav.js";
+import { createLoader, createRowRenderer } from "../../core/loader.js";
+import { showToast } from "../../core/toast.js";
+import { exportToExcel } from "../../core/excelExport.js";
+import payment, { STORE_KEY, numbering } from "../documents/payment.js";
+
+const SEARCH_FIELDS = {
+  number: "number",
+  cheque: "chequeNumber",
+  journal: "journalNumber",
+};
 
 /* ================== بناء الصفحة ================== */
-const el = document.createElement('section')
-el.id = 'page-payment-report'
-el.className = 'page hidden'
+const el = document.createElement("section");
+el.id = "page-payment-report";
+el.className = "page hidden";
 el.innerHTML = `
   <h2 class="page-title">كشف مستندات الصرف <span class="dept-badge"></span></h2>
 
@@ -60,7 +65,7 @@ el.innerHTML = `
     <table class="rpt-table">
       <thead>
         <tr>
-          <th>#</th>
+          <th class="c-seq" style="display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap">ت</th>
           <th class="c-docno">رقم المستند</th>
           <th class="c-date">التاريخ</th>
           <th class="c-benef">المستفيد</th>
@@ -86,212 +91,230 @@ el.innerHTML = `
       <button type="button" class="btn btn-light btn-delete-no">إلغاء</button>
     </div>
   </dialog>
-`
+`;
 
-const tbody = $('tbody', el)
-const fromField = createDateField()
-const toField = createDateField()
-$('.host-from', el).appendChild(fromField.el)
-$('.host-to', el).appendChild(toField.el)
+const tbody = $("tbody", el);
+const fromField = createDateField();
+const toField = createDateField();
+$(".host-from", el).appendChild(fromField.el);
+$(".host-to", el).appendChild(toField.el);
 
 // لودر عند كثرة المستندات
-const loader = createLoader($('.table-wrap', el))
-const drawRows = createRowRenderer({ tbody, loader })
+const loader = createLoader($(".table-wrap", el));
+const drawRows = createRowRenderer({ tbody, loader });
 
-let mode = 'normal' // normal | cancelled
-let searched = false
-let shownDocs = []
-let lastPeriod = ''
-let errorTimer = null
+let mode = "normal"; // normal | cancelled
+let searched = false;
+let errorTimer = null;
+let shownDocs = []; // المستندات المعروضة حالياً (للتصدير)
+let lastPeriod = ""; // نص الفترة في آخر كشف (للتصدير)
 
 /* ================== أدوات ================== */
 function showError(text) {
-  const box = $('.form-error', el)
-  box.textContent = text
-  clearTimeout(errorTimer)
-  if (text) errorTimer = setTimeout(() => (box.textContent = ''), 6000)
+  const box = $(".form-error", el);
+  box.textContent = text;
+  clearTimeout(errorTimer);
+  if (text) errorTimer = setTimeout(() => (box.textContent = ""), 6000);
 }
 
 function showEmpty(text) {
-  const empty = $('.empty', el)
-  empty.textContent = text ?? ''
-  empty.classList.toggle('hidden', !text)
+  const empty = $(".empty", el);
+  empty.textContent = text ?? "";
+  empty.classList.toggle("hidden", !text);
 }
 
 function cell(text, className) {
-  const td = document.createElement('td')
-  td.textContent = text ?? ''
-  if (className) td.className = className
-  return td
+  const td = document.createElement("td");
+  td.textContent = text ?? "";
+  if (className) td.className = className;
+  return td;
+}
+
+// خلية التسلسل «ت»: تظهر دائماً وتتسع بحسب عدد خانات آخر رقم (--seq-w)
+function seqCell(n) {
+  const td = document.createElement("td");
+  td.className = "c-seq";
+  td.style.cssText =
+    "display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap";
+  td.textContent = n;
+  return td;
 }
 
 function button(label, extraClass, onClick) {
-  const btn = document.createElement('button')
-  btn.type = 'button'
-  btn.className = `btn btn-small ${extraClass}`.trim()
-  btn.textContent = label
-  btn.addEventListener('click', onClick)
-  return btn
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `btn btn-small ${extraClass}`.trim();
+  btn.textContent = label;
+  btn.addEventListener("click", onClick);
+  return btn;
 }
 
-const fmtAmount = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 3 })
+const fmtAmount = (n) =>
+  Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 
 /* ================== تعطيل التاريخ ================== */
 // عند كتابة قيمة (رقم مستند/صك/يومية) يُتجاهل التاريخ: نعطّل الحقلين ونغيّر لونهما
 function setDatesDisabled(disabled) {
   for (const field of [fromField, toField]) {
-    field.el.classList.toggle('disabled', disabled)
-    $('.date-input', field.el).disabled = disabled
-    field.el.closest('.field')?.classList.toggle('ignored', disabled)
+    field.el.classList.toggle("disabled", disabled);
+    $(".date-input", field.el).disabled = disabled;
+    field.el.closest(".field")?.classList.toggle("ignored", disabled);
   }
 }
 
 /* ================== الترتيب ================== */
 // مقارنة نصية عادية (للتواريخ بصيغة 2026-11-19)
-const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // مقارنة رقمية ذكية (للأرقام مثل 2 قبل 10)
-const compareNumeric = (a, b) => a.localeCompare(b, undefined, { numeric: true })
+const compareNumeric = (a, b) =>
+  a.localeCompare(b, undefined, { numeric: true });
 
 function sortDocs(docs, sortKey) {
   // الافتراضي: آخر مستند أُدخل يظهر أولاً
-  if (sortKey === 'last') return docs.sort((a, b) => b.id - a.id)
+  if (sortKey === "last") return docs.sort((a, b) => b.id - a.id);
 
-  const [field, direction] = sortKey.split('-') // مثل date-asc
-  const sign = direction === 'desc' ? -1 : 1
-  const compare = field === 'date' ? compareText : compareNumeric
+  const [field, direction] = sortKey.split("-"); // مثل date-asc
+  const sign = direction === "desc" ? -1 : 1;
+  const compare = field === "date" ? compareText : compareNumeric;
 
   const valueOf = (doc) => {
-    if (field === 'date') return doc.date ?? ''
-    if (field === 'journal') return doc.journalNumber ?? ''
-    return doc.chequeNumber ?? ''
-  }
+    if (field === "date") return doc.date ?? "";
+    if (field === "journal") return doc.journalNumber ?? "";
+    return doc.chequeNumber ?? "";
+  };
 
   return docs.sort((a, b) => {
-    const va = String(valueOf(a)).trim()
-    const vb = String(valueOf(b)).trim()
+    const va = String(valueOf(a)).trim();
+    const vb = String(valueOf(b)).trim();
 
     // المستند الذي لا يحمل القيمة (مثلاً بلا رقم صك) يبقى في آخر القائمة في الاتجاهين
-    if (!va && vb) return 1
-    if (va && !vb) return -1
+    if (!va && vb) return 1;
+    if (va && !vb) return -1;
 
     // عند التساوي نرتب برقم المستند. والتنازلي هو عكس التصاعدي تماماً
-    const result = compare(va, vb) || compareNumeric(a.number, b.number)
-    return result * sign
-  })
+    const result = compare(va, vb) || compareNumeric(a.number, b.number);
+    return result * sign;
+  });
 }
 
 /* ================== الكشف ================== */
 function search() {
-  showError('')
-  const key = $('.r-key', el).value
-  const value = toLatin($('.r-value', el).value).trim()
-  const from = fromField.getValue()
-  const to = toField.getValue()
+  showError("");
+  const key = $(".r-key", el).value;
+  const value = toLatin($(".r-value", el).value).trim();
+  const from = fromField.getValue();
+  const to = toField.getValue();
 
   // بدون قيمة: التاريخان (من وإلى) إلزاميان
   if (!value) {
-    if (!from) return showError('اختر تاريخ البداية (من تاريخ)')
-    if (!to) return showError('اختر تاريخ النهاية (إلى تاريخ)')
-    if (from > to) return showError('تاريخ البداية يجب أن يكون قبل تاريخ النهاية')
+    if (!from) return showError("اختر تاريخ البداية (من تاريخ)");
+    if (!to) return showError("اختر تاريخ النهاية (إلى تاريخ)");
+    if (from > to)
+      return showError("تاريخ البداية يجب أن يكون قبل تاريخ النهاية");
   }
 
   // مستندات القسم + مستندات "الكل".
   // البطالة تظهر في كشفها فقط، والعادية في الكشف العادي فقط
   let docs = loadVisible(STORE_KEY, state.dept).filter(
-    (d) => Boolean(d.cancelled) === (mode === 'cancelled')
-  )
+    (d) => Boolean(d.cancelled) === (mode === "cancelled"),
+  );
 
   if (value) {
     // الكشف برقم: يُتجاهل التاريخ
-    const field = SEARCH_FIELDS[key]
-    docs = docs.filter((d) => String(d[field] ?? '').trim() === value)
+    const field = SEARCH_FIELDS[key];
+    docs = docs.filter((d) => String(d[field] ?? "").trim() === value);
   } else {
     // الكشف بالفترة
-    docs = docs.filter((d) => d.date >= from && d.date <= to)
+    docs = docs.filter((d) => d.date >= from && d.date <= to);
   }
 
-  sortDocs(docs, $('.r-sort', el).value)
+  sortDocs(docs, $(".r-sort", el).value);
 
-  shownDocs = docs
-  lastPeriod = value ? '' : `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`
-  searched = true
-  renderTable(docs)
+  shownDocs = docs;
+  lastPeriod = value
+    ? ""
+    : `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`;
+  searched = true;
+  renderTable(docs);
 }
 
-
 function buildRow(doc, index) {
-  const tr = document.createElement('tr')
+  const tr = document.createElement("tr");
   tr.append(
-    cell(index + 1),
+    seqCell(index + 1),
     cell(doc.number),
     cell(formatDate(doc.date)),
     cell(doc.beneficiary),
     cell(doc.chequeNumber),
     cell(doc.journalNumber),
     cell(doc.currency),
-    cell(fmtAmount(doc.totalDebit))
-  )
+    cell(fmtAmount(doc.totalDebit)),
+  );
 
   // البيان: سطران كحد أقصى والنص الكامل عند تمرير المؤشر
-  const stmt = document.createElement('td')
-  const clamp = document.createElement('div')
-  clamp.className = 'rpt-stmt'
-  clamp.textContent = doc.statement ?? ''
-  clamp.title = doc.statement ?? ''
-  stmt.append(clamp)
-  tr.append(stmt)
+  const stmt = document.createElement("td");
+  const clamp = document.createElement("div");
+  clamp.className = "rpt-stmt";
+  clamp.textContent = doc.statement ?? "";
+  clamp.title = doc.statement ?? "";
+  stmt.append(clamp);
+  tr.append(stmt);
 
-  const actionsCell = document.createElement('td')
-  const actions = document.createElement('div')
-  actions.className = 'actions'
+  const actionsCell = document.createElement("td");
+  const actions = document.createElement("div");
+  actions.className = "actions";
   actions.append(
-    button('تعديل', '', () => edit(doc)),
-    button('حذف', 'btn-danger', () => askDelete(doc))
-  )
-  actionsCell.append(actions)
-  tr.append(actionsCell)
+    button("تعديل", "", () => edit(doc)),
+    button("حذف", "btn-danger", () => askDelete(doc)),
+  );
+  actionsCell.append(actions);
+  tr.append(actionsCell);
 
-  return tr
+  return tr;
 }
 
 function renderTable(docs) {
-  $('.count', el).textContent = `عدد المستندات: ${docs.length}`
-  showEmpty(docs.length ? '' : 'لا توجد مستندات مطابقة')
-  drawRows(docs, buildRow)
+  const seqW = Math.max(56, String(docs.length).length * 12 + 32);
+  $("th.c-seq", el).closest("table").style.setProperty("--seq-w", `${seqW}px`);
+  $(".count", el).textContent = `عدد المستندات: ${docs.length}`;
+  showEmpty(docs.length ? "" : "لا توجد مستندات مطابقة");
+  drawRows(docs, buildRow);
 }
 
 function edit(doc) {
-  payment.loadForEdit(doc)
-  navigate('page-payment')
+  payment.loadForEdit(doc);
+  navigate("page-payment");
 }
 
 /* ================== الحذف ================== */
-const deleteDialog = $('.confirm-dialog', el)
-let pendingDelete = null
+const deleteDialog = $(".confirm-dialog", el);
+let pendingDelete = null;
 
 // 1) الضغط على "حذف": تظهر نافذة التأكيد
 function askDelete(doc) {
-  pendingDelete = doc
-  $('.delete-text', el).textContent =
-    `هل تريد حذف مستند الصرف رقم ${doc.number}؟ لا يمكن التراجع عن الحذف.`
-  deleteDialog.showModal()
+  pendingDelete = doc;
+  $(".delete-text", el).textContent =
+    `هل تريد حذف مستند الصرف رقم ${doc.number}؟ لا يمكن التراجع عن الحذف.`;
+  deleteDialog.showModal();
 }
 
 // يحذف المستند بالرقم التعريفي، وإن لم يجده في قسمه يبحث في بقية الأقسام
 function deleteFromStorage(doc) {
-  const scopes = new Set([doc.scope, ...Object.keys(DEPARTMENTS)].filter(Boolean))
+  const scopes = new Set(
+    [doc.scope, ...Object.keys(DEPARTMENTS)].filter(Boolean),
+  );
   for (const scope of scopes) {
-    const rows = loadRows(STORE_KEY, scope)
+    const rows = loadRows(STORE_KEY, scope);
     if (rows.some((d) => String(d.id) === String(doc.id))) {
       saveRows(
         STORE_KEY,
         scope,
-        rows.filter((d) => String(d.id) !== String(doc.id))
-      )
-      return true
+        rows.filter((d) => String(d.id) !== String(doc.id)),
+      );
+      return true;
     }
   }
-  return false
+  return false;
 }
 
 // 2) الضغط على "تأكيد الحذف": نحذف ثم تظهر الرسالة الصغيرة أسفل الشاشة
@@ -299,110 +322,142 @@ function performDelete(doc) {
   try {
     // نسجّل الرقم حتى لا يُقترح مرة ثانية (فشله لا يمنع الحذف)
     try {
-      numbering.reserve(doc.scope, doc.number)
+      numbering.reserve(doc.scope, doc.number);
     } catch (error) {
-      console.warn('تعذّر تسجيل الرقم المحذوف', error)
+      console.warn("تعذّر تسجيل الرقم المحذوف", error);
     }
 
     if (!deleteFromStorage(doc)) {
-      showToast(`تعذّر الحذف: المستند رقم ${doc.number} غير موجود في التخزين`, 'delete')
+      showToast(
+        `تعذّر الحذف: المستند رقم ${doc.number} غير موجود في التخزين`,
+        "delete",
+      );
     } else {
-      showToast(`تم حذف مستند الصرف رقم ${doc.number}`, 'delete')
+      showToast(`تم حذف مستند الصرف رقم ${doc.number}`, "delete");
     }
   } catch (error) {
-    console.error(error)
-    showToast(`تعذّر حذف المستند: ${error.message}`, 'delete')
+    console.error(error);
+    showToast(`تعذّر حذف المستند: ${error.message}`, "delete");
   }
 
-  search() // نحدّث الجدول في كل الأحوال
+  search(); // نحدّث الجدول في كل الأحوال
 }
 
-$('.btn-delete-no', el).addEventListener('click', () => {
-  pendingDelete = null
-  deleteDialog.close()
-})
+$(".btn-delete-no", el).addEventListener("click", () => {
+  pendingDelete = null;
+  deleteDialog.close();
+});
 
-$('.btn-delete-yes', el).addEventListener('click', () => {
-  const doc = pendingDelete
-  pendingDelete = null
-  deleteDialog.close()
-  if (doc) performDelete(doc)
-})
+$(".btn-delete-yes", el).addEventListener("click", () => {
+  const doc = pendingDelete;
+  pendingDelete = null;
+  deleteDialog.close();
+  if (doc) performDelete(doc);
+});
 
 /* ================== مسح الفلاتر ================== */
 function clearFilters() {
-  $('.r-key', el).value = 'number'
-  $('.r-value', el).value = ''
-  $('.r-sort', el).value = 'last'
-  fromField.setValue('')
-  toField.setValue('')
-  setDatesDisabled(false)
-  showError('')
-  searched = false
-  drawRows([], buildRow)
-  $('.count', el).textContent = ''
-  showEmpty('اختر الفترة (من وإلى) أو اكتب رقماً ثم اضغط «عرض»')
-  shownDocs = []
+  $(".r-key", el).value = "number";
+  $(".r-value", el).value = "";
+  $(".r-sort", el).value = "last";
+  fromField.setValue("");
+  toField.setValue("");
+  setDatesDisabled(false);
+  showError("");
+  searched = false;
+  shownDocs = [];
+  drawRows([], buildRow);
+  $(".count", el).textContent = "";
+  showEmpty("اختر الفترة (من وإلى) أو اكتب رقماً ثم اضغط «عرض»");
 }
 
 /* ================== الأحداث ================== */
-$('.r-show', el).addEventListener('click', search)
-$('.r-clear', el).addEventListener('click', clearFilters)
-$('.r-value', el).addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') search()
-})
+$(".r-show", el).addEventListener("click", search);
+$(".r-clear", el).addEventListener("click", clearFilters);
+$(".r-value", el).addEventListener("keydown", (e) => {
+  if (e.key === "Enter") search();
+});
 
-// عند كتابة قيمة نعطّل التاريخ، وعند حذفها يعود التاريخ
-$('.r-value', el).addEventListener('input', (e) => {
-  setDatesDisabled(e.target.value.trim() !== '')
-})
+// تصدير الكشف المعروض إلى Excel
+$(".r-export", el).addEventListener("click", () => {
+  if (!searched || !shownDocs.length)
+    return showError("اعرض الكشف أولاً (لا توجد بيانات للتصدير)");
 
-// تغيير الترتيب بعد عرض النتائج يعيد ترتيبها فوراً
-$('.r-sort', el).addEventListener('change', () => {
-  if (searched) search()
-})
-
-el.querySelectorAll('.tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    mode = tab.dataset.mode
-    el.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab))
-    if (searched) search()
-  })
-})
-
-$('.r-export', el).addEventListener('click', () => {
-  if (!searched || !shownDocs.length) return showError('اعرض الكشف أولاً (لا توجد بيانات للتصدير)')
-  const kind = mode === 'cancelled' ? ' — المستندات البطالة' : ''
+  const kind = mode === "cancelled" ? " — المستندات البطالة" : "";
   exportToExcel({
     fileName: `كشف مستندات الصرف${kind}`,
-    sheetName: 'كشف مستندات الصرف',
+    sheetName: "كشف مستندات الصرف",
     title: `كشف مستندات الصرف${kind}`,
-    notes: [`القسم: ${DEPARTMENTS[state.dept]}`, lastPeriod, $('.count', el).textContent].filter(Boolean),
+    notes: [
+      `القسم: ${DEPARTMENTS[state.dept]}`,
+      lastPeriod,
+      $(".count", el).textContent,
+    ].filter(Boolean),
     widths: [6, 14, 14, 28, 14, 14, 12, 16, 50],
     freezeHeader: true,
     tables: [
       {
-        head: ['#', 'رقم المستند', 'التاريخ', 'المستفيد', 'رقم الصك', 'رقم اليومية', 'العملة', 'المبلغ', 'البيان'],
+        head: [
+          "ت",
+          "رقم المستند",
+          "التاريخ",
+          "المستفيد",
+          "رقم الصك",
+          "رقم اليومية",
+          "العملة",
+          "المبلغ",
+          "البيان",
+        ],
         body: shownDocs.map((d, i) => [
-          i + 1, d.number, formatDate(d.date), d.beneficiary ?? '', d.chequeNumber ?? '',
-          d.journalNumber ?? '', d.currency ?? '', Number(d.totalDebit) || 0, d.statement ?? '',
+          i + 1,
+          d.number,
+          formatDate(d.date),
+          d.beneficiary ?? "",
+          d.chequeNumber ?? "",
+          d.journalNumber ?? "",
+          d.currency ?? "",
+          Number(d.totalDebit) || 0,
+          d.statement ?? "",
         ]),
       },
     ],
-  })
-})
+  });
+});
+
+// عند كتابة قيمة نعطّل التاريخ، وعند حذفها يعود التاريخ
+$(".r-value", el).addEventListener("input", (e) => {
+  setDatesDisabled(e.target.value.trim() !== "");
+});
+
+// تغيير الترتيب بعد عرض النتائج يعيد ترتيبها فوراً
+$(".r-sort", el).addEventListener("change", () => {
+  if (searched) search();
+});
+
+el.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    mode = tab.dataset.mode;
+    el.querySelectorAll(".tab").forEach((t) =>
+      t.classList.toggle("active", t === tab),
+    );
+    if (searched) search();
+  });
+});
+
 /* ================== واجهة الصفحة ================== */
 function render() {
-  $('.dept-badge', el).textContent = DEPARTMENTS[state.dept]
-  if (searched) search() // تحديث النتائج (بعد تعديل أو تغيير قسم)
+  $(".dept-badge", el).textContent = DEPARTMENTS[state.dept];
+  if (searched) search(); // تحديث النتائج (بعد تعديل أو تغيير قسم)
 }
 
 function reset() {
-  mode = 'normal'
-  el.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === 'normal'))
-  clearFilters()
+  mode = "normal";
+  el.querySelectorAll(".tab").forEach((t) =>
+    t.classList.toggle("active", t.dataset.mode === "normal"),
+  );
+  clearFilters();
 }
 
-reset()
+reset();
 
-export default { id: 'page-payment-report', el, render, reset }
+export default { id: "page-payment-report", el, render, reset };

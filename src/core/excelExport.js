@@ -214,7 +214,7 @@ export function exportTrialBalance({
     sheetName,
     title,
     notes,
-    widths: [6, 16, 40, ...keys.map(() => 16)],
+    widths: [6, 16, 80, ...keys.map(() => 16)],
     freezeHeader: true,
     tables: [{ head, body, foot }],
   });

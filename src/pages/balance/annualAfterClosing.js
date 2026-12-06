@@ -48,8 +48,8 @@ el.innerHTML = `
       <table class="tb-table">
         <colgroup>
           <col style="width: 50px" />
-          <col style="width: 100px" />
-          <col style="width: 220px" />
+          <col style="width: 200px" />
+          <col style="width: 440px" />
           <col span="8" style="width: 120px" />
         </colgroup>
         <thead>
@@ -273,6 +273,11 @@ function show() {
   results.classList.remove("hidden");
 
   const { rows, totals } = computeBalances(year);
+
+  // عمود «ت» يتسع بحسب عدد خانات آخر تسلسل (3 أرقام، 4 أرقام...)
+
+  $("colgroup col", el).style.width =
+    `${Math.max(50, String(rows.length).length * 12 + 32)}px`;
   lastView = { rows, totals };
 
   $(".count", el).textContent =
