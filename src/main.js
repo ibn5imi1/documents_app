@@ -6,7 +6,7 @@ import "./core/settings.js"; // يحمّل العملات والأقسام وأ�
 
 import "./core/dropdown.js"; // يحوّل كل القوائم المنسدلة إلى التصميم الموحد
 import { initNavClick } from "./core/navClick.js"; // فتح القوائم بالضغط
-
+import { renderHome } from "./core/homeSplash.js"; // الصفحة البيضاء عند الدخول
 // ===== صفحات النافبار: كل صفحة في ملفها =====
 import accounts from "./pages/guide/accounts.js";
 import costCenters from "./pages/guide/costcenters.js";
@@ -80,6 +80,7 @@ function showScreen(id) {
 function showPage(id) {
   document.querySelectorAll(".page").forEach((p) => p.classList.add("hidden"));
   document.getElementById(id).classList.remove("hidden");
+  if (id === 'page-home') renderHome(document.getElementById('page-home'))
   document.body.classList.toggle("is-home", id === "page-home");
   currentPageId = id;
   pageMap[id]?.render();

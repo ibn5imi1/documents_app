@@ -151,7 +151,7 @@ export function createTablePage(cfg) {
         <thead>
           <tr class="print-spacer"><th colspan="4"></th></tr>
           <tr>
-            <th>#</th>
+            <th class="c-seq">ت</th>
             <th>${cfg.numLabel}</th>
             <th>${cfg.nameLabel}</th>
             <th class="no-print">إجراءات</th>
@@ -237,7 +237,7 @@ export function createTablePage(cfg) {
             freezeHeader: true,
             tables: [
                 {
-                    head: ['#', cfg.numLabel, cfg.nameLabel],
+                    head: ['ت', cfg.numLabel, cfg.nameLabel],
                     body: shownRows.map((r, i) => [i + 1, r.number, r.name]),
                 },
             ],

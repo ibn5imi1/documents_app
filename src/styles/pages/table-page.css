@@ -58,3 +58,15 @@
   width: 1%;
   white-space: nowrap;
 }
+
+/* التوزيع التلقائي حتى يتسع كل عمود لمحتواه ولا تتداخل الأعمدة */
+.table-page .table-wrap table {
+  table-layout: auto !important;
+  width: 100%;
+  min-width: 680px;
+}
+
+.table-page th,
+.table-page td {
+  overflow: visible;
+}

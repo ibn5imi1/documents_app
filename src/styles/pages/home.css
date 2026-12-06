@@ -1,28 +1,525 @@
-/* ===== الصفحة الرئيسية البيضاء ===== */
+/* ===== الصفحة الرئيسية: DOCS FLOW ===== */
+/* الصفحة الرئيسية تملأ الشاشة كلها تحت النافبار بدون أي سكرول */
 body.is-home {
+  background: #fff;
+  overflow: hidden;
+}
+
+#page-home {
+  padding: 0;
+}
+
+.hs-stage {
+  position: fixed;
+  top: var(--hs-top, 57px);
+  /* يُضبط من الجافاسكربت بحسب ارتفاع النافبار */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 38%, #ffffff 0%, #f3f8ff 60%, #e9f2ff 100%);
+  isolation: isolate;
+}
+
+/* ---------- الخلفية ---------- */
+.hs-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.hs-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0;
+  animation: hs-blob-in 2s ease 0.2s forwards, hs-float 14s ease-in-out 2s infinite alternate;
+}
+
+.hs-blob-1 {
+  width: 420px;
+  height: 420px;
+  background: #3aa0ff;
+  top: -120px;
+  right: -80px;
+}
+
+.hs-blob-2 {
+  width: 380px;
+  height: 380px;
+  background: #00d1ff;
+  bottom: -140px;
+  left: -60px;
+  animation-delay: 0.5s, 2s;
+}
+
+.hs-blob-3 {
+  width: 300px;
+  height: 300px;
+  background: #3a63ff;
+  top: 40%;
+  left: 30%;
+  animation-delay: 0.8s, 2s;
+}
+
+@keyframes hs-blob-in {
+  to {
+    opacity: 0.28;
+  }
+}
+
+@keyframes hs-float {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+
+  to {
+    transform: translate(40px, -30px) scale(1.15);
+  }
+}
+
+.hs-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 90, 200, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 90, 200, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 70%);
+  opacity: 0;
+  animation: hs-fade 1.6s ease 0.4s forwards;
+}
+
+@keyframes hs-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- الشعار ---------- */
+.hs-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 140px;
+}
+
+.hs-logo-wrap {
+  position: relative;
+  width: min(520px, 78vw, calc((100vh - 330px) * 2.09));
+  aspect-ratio: 1100 / 526;
+  display: grid;
+  place-items: center;
+}
+
+.hs-logo {
+  position: relative;
+  width: 100%;
+  opacity: 0;
+  transform: scale(1.12);
+  filter: blur(10px) brightness(2.2);
+  animation:
+    hs-logo-in 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) 2.4s forwards,
+    hs-logo-breathe 5s ease-in-out 3.6s infinite;
+}
+
+.hs-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 18px 28px rgba(0, 80, 220, 0.35));
+}
+
+@keyframes hs-logo-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.12);
+    filter: blur(10px) brightness(2.2);
+  }
+
+  45% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0) brightness(1);
+  }
+}
+
+@keyframes hs-logo-breathe {
+
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  50% {
+    transform: translateY(-8px) scale(1.025);
+  }
+}
+
+/* لمعة تمر على الشعار (بقناع شكل الشعار نفسه) */
+.hs-shine {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.95) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-position: 150% 0;
+  animation: hs-shine 1.4s ease 3.2s 1, hs-shine 1.4s ease 7s infinite;
+}
+
+@keyframes hs-shine {
+  from {
+    background-position: 150% 0;
+  }
+
+  to {
+    background-position: -50% 0;
+  }
+}
+
+/* هالة نبض خلف الشعار */
+.hs-pulse {
+  position: absolute;
+  width: 54%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 150, 255, 0.45), transparent 68%);
+  z-index: -1;
+  opacity: 0;
+  animation: hs-pulse 3.2s ease-out 2.4s infinite;
+}
+
+@keyframes hs-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+/* حلقات ومدار */
+.hs-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(0, 120, 255, 0.35);
+  opacity: 0;
+  z-index: -1;
+}
+
+.hs-ring-1 {
+  width: 66%;
+  aspect-ratio: 1;
+  animation: hs-ring-in 1.1s ease 2.5s forwards, hs-spin 30s linear 2.5s infinite;
+}
+
+.hs-ring-2 {
+  width: 82%;
+  aspect-ratio: 1;
+  border-style: solid;
+  border-color: rgba(0, 160, 255, 0.18);
+  animation: hs-ring-in 1.1s ease 2.7s forwards, hs-spin 46s linear 2.7s infinite reverse;
+}
+
+@keyframes hs-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes hs-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.hs-orbit {
+  position: absolute;
+  width: 74%;
+  aspect-ratio: 1;
+  z-index: -1;
+  animation: hs-spin 12s linear infinite;
+}
+
+.hs-orbit i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1aa3ff;
+  box-shadow: 0 0 14px 4px rgba(26, 163, 255, 0.7);
+  opacity: 0;
+  animation: hs-fade 0.8s ease 2.9s forwards;
+}
+
+.hs-orbit i:nth-child(1) {
+  top: 0;
+  left: 50%;
+}
+
+.hs-orbit i:nth-child(2) {
+  bottom: 14%;
+  left: 7%;
+  width: 7px;
+  height: 7px;
+}
+
+.hs-orbit i:nth-child(3) {
+  bottom: 14%;
+  right: 7%;
+  width: 6px;
+  height: 6px;
+  background: #3a63ff;
+  box-shadow: 0 0 12px 3px rgba(58, 99, 255, 0.7);
+}
+
+/* ---------- الاسم ---------- */
+.hs-title {
+  margin: 8px 0 0;
+  display: flex;
+  gap: 0.06em;
+  font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+  font-size: clamp(34px, 6vw, 64px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  background: linear-gradient(90deg, #0a3fb8, #0a84ff 45%, #00cfff 60%, #0a3fb8);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  opacity: 0;
+  /* الخلفية المتدرجة تظهر من شكل الحروف حتى لو كانت شفافة، لذا يُخفى الاسم كله حتى لحظة ظهوره */
+  animation: hs-fade 0.01s linear 2.9s forwards, hs-grad 6s linear 4.2s infinite;
+}
+
+.hs-gap {
+  width: 0.45em;
+}
+
+.hs-letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(40px) scale(0.6) rotateX(70deg);
+  filter: blur(10px);
+  animation: hs-letter 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.3) forwards;
+  animation-delay: calc(2.9s + var(--i) * 0.08s);
+}
+
+@keyframes hs-letter {
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes hs-grad {
+  to {
+    background-position: -250% 0;
+  }
+}
+
+.hs-tagline {
+  margin: 6px 0 0;
+  font-size: 18px;
+  color: #4a6a95;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translateY(14px);
+  animation: hs-up 0.9s ease 3.7s forwards;
+}
+
+.hs-line {
+  margin-top: 14px;
+  height: 3px;
+  width: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #0a84ff, #00cfff, transparent);
+  animation: hs-line 1.2s ease 3.7s forwards;
+}
+
+@keyframes hs-line {
+  to {
+    width: min(320px, 60vw);
+  }
+}
+
+@keyframes hs-up {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- بيانات المطوّر ---------- */
+.hs-credit {
+  position: absolute;
+  bottom: 22px;
+  inset-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  padding: 0 16px;
+}
+
+.hs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  color: #17345f;
+  font-size: 14.5px;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(0, 120, 255, 0.2);
+  box-shadow: 0 6px 20px rgba(0, 70, 180, 0.12);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(30px);
+  animation: hs-up 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+  animation-delay: var(--d, 3s);
+  transition: transform 0.25s, box-shadow 0.25s, background 0.25s;
+}
+
+.hs-chip:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: 0 10px 26px rgba(0, 90, 220, 0.25);
   background: #fff;
 }
 
-.home-credit {
-  position: fixed;
-  bottom: 16px;
-  left: 20px;
-  text-align: left;
-  line-height: 1.8;
-  color: #444;
+.hs-chip svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #0a84ff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
 }
 
-.home-credit p {
-  font-weight: 600;
+.hs-chip b {
+  font-weight: 700;
 }
 
-.home-credit a {
-  direction: ltr;
-  display: inline-block;
-  color: var(--primary);
-  text-decoration: none;
+@media (prefers-reduced-motion: reduce) {
+
+  .hs-stage *,
+  .hs-stage *::before,
+  .hs-stage *::after {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
-.home-credit a:hover {
-  text-decoration: underline;
+/* ---------- المؤثرات الافتتاحية ---------- */
+.hs-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ومضة ضوء لحظة اكتمال الشعار */
+.hs-flash {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 140vmax;
+  height: 140vmax;
+  margin: -70vmax 0 0 -70vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(120, 200, 255, 0.55) 18%, transparent 55%);
+  opacity: 0;
+  transform: scale(0.05);
+  pointer-events: none;
+  z-index: 2;
+  animation: hs-flash 1.1s ease-out 2.4s forwards;
+}
+
+@keyframes hs-flash {
+  0% {
+    opacity: 1;
+    transform: scale(0.05);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* شعاع ضوء يمسح الصفحة */
+.hs-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 160px;
+  left: -200px;
+  background: linear-gradient(90deg, transparent, rgba(80, 180, 255, 0.35), rgba(255, 255, 255, 0.8), rgba(80, 180, 255, 0.35), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  z-index: 2;
+  animation: hs-beam 1.3s cubic-bezier(0.5, 0, 0.3, 1) 2.45s forwards;
+}
+
+@keyframes hs-beam {
+  to {
+    left: calc(100% + 200px);
+  }
+}
+
+/* موجات صدمة من مركز الشعار */
+.hs-wave {
+  position: absolute;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid rgba(40, 160, 255, 0.8);
+  box-shadow: 0 0 30px rgba(40, 160, 255, 0.6), inset 0 0 30px rgba(40, 160, 255, 0.4);
+  opacity: 0;
+  z-index: -1;
+  animation: hs-wave 1.5s cubic-bezier(0.1, 0.7, 0.3, 1) 2.4s forwards;
+}
+
+.hs-wave-2 {
+  animation-delay: 2.6s;
+  border-color: rgba(0, 220, 255, 0.7);
+}
+
+@keyframes hs-wave {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(4.5);
+  }
 }

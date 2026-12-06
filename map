@@ -58,6 +58,7 @@ src/
 │   ├── navClick.js          ←  (  الضغط على نافبار )
 │   ├── signers.js           ←  ( حقول المناصب)
 │   ├── printDesigner.js     ←  ( تصميم الطباعة )
+│   ├── homeSplash.js        ←  (الصفحة الاولى البيضاء)
 │   └── confirm.js           ← (نافذة تأكيد الحذف)
 └── pages/
 │    ├── documents/           ← مجلد قائمة "مستندات"
