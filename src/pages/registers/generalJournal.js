@@ -339,11 +339,14 @@ function search() {
     accounts.get(line.accountNumber) ??
     (line.accountName || line.accountNumber || "بدون حساب");
 
-  // السجل يعتمد على الفترة فقط. السنة المالية لا تفلتر شيئاً
+  // السجل يعتمد على الفترة والسنة المالية معاً: لا يظهر إلا مستند تاريخه ضمن الفترة وفي السنة المالية المكتوبة
   const cancelled = mode === "cancelled";
   const entries = SOURCES.flatMap((load) =>
     load(accountName, cancelled),
-  ).filter((e) => e.date >= from && e.date <= to);
+  ).filter(
+    (e) =>
+      e.date >= from && e.date <= to && String(e.date).slice(0, 4) === year,
+  );
 
   // ت: تسلسل المستندات بالترتيب الزمني، ويبقى لكل مستند مهما تغيّر الترتيب المعروض
   entries.sort((a, b) => compareText(a.date, b.date) || a.id - b.id);
@@ -439,7 +442,11 @@ function renderTable(entries, roots) {
   renderHeader(roots);
   $(".count", el).textContent =
     `${kind}السنة المالية: ${fiscalYear} — عدد المستندات: ${entries.length}`;
-  showEmpty(entries.length ? "" : "لا توجد مستندات في هذه الفترة");
+  showEmpty(
+    entries.length
+      ? ""
+      : `لا توجد مستندات في السنة المالية ${fiscalYear} ضمن هذه الفترة`,
+  );
 
   // الرسم على دفعات مع لودر إذا كانت المستندات كثيرة
   drawRows(entries, (entry) => buildRow(entry, roots, detailMode));

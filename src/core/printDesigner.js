@@ -1,400 +1,485 @@
 // مصمم الطباعة: معاينة + تصميم الترويسة والتذييل + حفظ التصاميم وإعادة استعمالها
-import '../styles/shared/printSheet.css'
-import '../styles/shared/printDesigner.css'
-import sheetCss from '../styles/shared/printSheet.css?inline'
-import { state, DEPARTMENTS } from './state.js'
-import { loadRows, saveRows } from './storage.js'
-import { showToast } from './toast.js'
+import "../styles/shared/printSheet.css";
+import "../styles/shared/printDesigner.css";
+import sheetCss from "../styles/shared/printSheet.css?inline";
+import { state, DEPARTMENTS } from "./state.js";
+import { loadRows, saveRows } from "./storage.js";
+import { showToast } from "./toast.js";
 
-const STORE = 'print-templates' // التصاميم المحفوظة (عامة لكل الكشوف)
-const LAST_KEY = 'print-last-template' // آخر تصميم استُعمل
-const MM = 96 / 25.4 // بكسل لكل مليمتر
+const STORE = "print-templates"; // التصاميم المحفوظة (عامة لكل الكشوف)
+const LAST_KEY = "print-last-template"; // آخر تصميم استُعمل
+const MM = 96 / 25.4; // بكسل لكل مليمتر
 
-const PAPERS = { A4: [210, 297], A3: [297, 420], A5: [148, 210], Letter: [215.9, 279.4] }
+const PAPERS = {
+  A4: [210, 297],
+  A3: [297, 420],
+  A5: [148, 210],
+  Letter: [215.9, 279.4],
+};
 const FONTS = [
-  'Tahoma',
-  'Arial',
-  'Segoe UI',
-  'Times New Roman',
-  'Traditional Arabic',
-  'Simplified Arabic',
-  'Courier New',
-]
-const MIN = { w: 3, h: 3, size: 4, thick: 0.1 } // أقل قيم مقبولة أثناء الكتابة
+  "Tahoma",
+  "Arial",
+  "Segoe UI",
+  "Times New Roman",
+  "Traditional Arabic",
+  "Simplified Arabic",
+  "Courier New",
+];
+const MIN = { w: 3, h: 3, size: 4, thick: 0.1 }; // أقل قيم مقبولة أثناء الكتابة
 
 /* ================== أدوات ================== */
-const uid = () => Math.random().toString(36).slice(2, 9)
-const clone = (obj) => JSON.parse(JSON.stringify(obj))
-const round = (n) => Math.round(n * 10) / 10
+const uid = () => Math.random().toString(36).slice(2, 9);
+const clone = (obj) => JSON.parse(JSON.stringify(obj));
+const round = (n) => Math.round(n * 10) / 10;
 const num = (value, fallback = 0) => {
-  const n = parseFloat(String(value).replace(',', '.'))
-  return Number.isFinite(n) ? n : fallback
-}
+  const n = parseFloat(String(value).replace(",", "."));
+  return Number.isFinite(n) ? n : fallback;
+};
 const esc = (text) =>
-  String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const options = (list) => list.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')
+  String(text).replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+  );
+const options = (list) =>
+  list
+    .map(([value, label]) => `<option value="${value}">${label}</option>`)
+    .join("");
 
 const pageSize = (tpl) => {
-  const [w, h] = PAPERS[tpl.paper] ?? PAPERS.A4
-  return tpl.orientation === 'landscape' ? [h, w] : [w, h]
-}
-const contentWidth = (tpl) => pageSize(tpl)[0] - 2 * tpl.margin
+  const [w, h] = PAPERS[tpl.paper] ?? PAPERS.A4;
+  return tpl.orientation === "landscape" ? [h, w] : [w, h];
+};
+const contentWidth = (tpl) => pageSize(tpl)[0] - 2 * tpl.margin;
 
 /* ================== التصميم الافتراضي والتخزين ================== */
 const textItem = (extra) => ({
   id: uid(),
-  zone: 'header',
-  type: 'text',
+  zone: "header",
+  type: "text",
   x: 0,
   y: 0,
   w: 190,
-  text: '',
-  font: 'Tahoma',
+  text: "",
+  font: "Tahoma",
   size: 11,
   bold: false,
   italic: false,
   underline: false,
-  color: '#000000',
-  align: 'center',
+  color: "#000000",
+  align: "center",
   opacity: 1,
   rotate: 0,
   ...extra,
-})
+});
 
 function defaultTemplate() {
   return {
-    id: 'default',
-    name: 'التصميم الافتراضي',
-    paper: 'A4',
-    orientation: 'portrait',
+    id: "default",
+    name: "التصميم الافتراضي",
+    paper: "A4",
+    orientation: "portrait",
     margin: 10,
     headerH: 36,
     footerH: 12,
-    headerMode: 'all', // all | first | last | custom | none
-    headerPages: '',
-    footerMode: 'all',
-    footerPages: '',
-    table: { fontSize: 9, headBg: '#e8eef7', headColor: '#111111', border: '#888888', zebra: true, wide: 'split', repeat: 0, equalRows: true, keepDocs: true },
-    watermark: { on: false, text: '', size: 60, color: '#888888', opacity: 0.15, rotate: -30, bold: true, src: '', ratio: 1, w: 120 },
+    headerMode: "all", // all | first | last | custom | none
+    headerPages: "",
+    footerMode: "all",
+    footerPages: "",
+    table: {
+      fontSize: 9,
+      headBg: "#e8eef7",
+      headColor: "#111111",
+      border: "#888888",
+      zebra: true,
+      wide: "split",
+      repeat: 0,
+      equalRows: true,
+      keepDocs: true,
+    },
+    watermark: {
+      on: false,
+      text: "",
+      size: 60,
+      color: "#888888",
+      opacity: 0.15,
+      rotate: -30,
+      bold: true,
+      src: "",
+      ratio: 1,
+      w: 120,
+    },
     items: [
-      textItem({ y: 3, size: 16, bold: true, text: '{العنوان}' }),
-      textItem({ y: 13, size: 11, text: 'القسم: {القسم}' }),
-      textItem({ y: 20, size: 9, color: '#444444', text: '{الملاحظة}' }),
-      { id: uid(), zone: 'header', type: 'line', x: 0, y: 32, w: 190, thick: 0.5, color: '#000000' },
-      textItem({ zone: 'footer', y: 4, size: 9, color: '#444444', text: 'تاريخ الطباعة: {التاريخ}' }),
+      textItem({ y: 3, size: 16, bold: true, text: "{العنوان}" }),
+      textItem({ y: 13, size: 11, text: "القسم: {القسم}" }),
+      textItem({ y: 20, size: 9, color: "#444444", text: "{الملاحظة}" }),
+      {
+        id: uid(),
+        zone: "header",
+        type: "line",
+        x: 0,
+        y: 32,
+        w: 190,
+        thick: 0.5,
+        color: "#000000",
+      },
+      textItem({
+        zone: "footer",
+        y: 4,
+        size: 9,
+        color: "#444444",
+        text: "تاريخ الطباعة: {التاريخ}",
+      }),
     ],
-  }
+  };
 }
 
 // يكمل أي حقول ناقصة في تصميم محفوظ
 function normalize(tpl) {
-  const base = defaultTemplate()
+  const base = defaultTemplate();
   return {
     ...base,
     ...tpl,
     table: { ...base.table, ...(tpl.table ?? {}) },
     watermark: { ...base.watermark, ...(tpl.watermark ?? {}) },
     // عناصر «وسط الصفحة» القديمة تنتقل إلى الترويسة (العلامة المائية لها قسم خاص الآن)
-    items: (Array.isArray(tpl.items) ? tpl.items : []).map((item) => (item.zone === 'page' ? { ...item, zone: 'header' } : item)),
-  }
+    items: (Array.isArray(tpl.items) ? tpl.items : []).map((item) =>
+      item.zone === "page" ? { ...item, zone: "header" } : item,
+    ),
+  };
 }
 
 const readSaved = () => {
   try {
-    return loadRows(STORE, 'all')
+    return loadRows(STORE, "all");
   } catch {
-    return []
+    return [];
   }
-}
+};
 
 function allTemplates() {
-  const saved = readSaved()
-  const hasDefault = saved.some((t) => t.id === 'default')
-  const list = hasDefault ? saved : [defaultTemplate(), ...saved]
-  return [...list.filter((t) => t.id === 'default'), ...list.filter((t) => t.id !== 'default')]
+  const saved = readSaved();
+  const hasDefault = saved.some((t) => t.id === "default");
+  const list = hasDefault ? saved : [defaultTemplate(), ...saved];
+  return [
+    ...list.filter((t) => t.id === "default"),
+    ...list.filter((t) => t.id !== "default"),
+  ];
 }
 
 function writeSaved(list) {
   try {
-    saveRows(STORE, 'all', list)
-    return true
+    saveRows(STORE, "all", list);
+    return true;
   } catch {
-    showToast('تعذّر الحفظ: مساحة التخزين ممتلئة (جرّب صورة أصغر)', 'delete')
-    return false
+    showToast("تعذّر الحفظ: مساحة التخزين ممتلئة (جرّب صورة أصغر)", "delete");
+    return false;
   }
 }
 
 /* ================== المصدر: ما يُطبع من الصفحة ================== */
 function dropActionColumns(table) {
-  const headRows = table.tHead?.rows
-  if (!headRows || headRows.length !== 1) return
+  const headRows = table.tHead?.rows;
+  if (!headRows || headRows.length !== 1) return;
 
   const index = [...headRows[0].cells].findIndex((cell) =>
-    /^\s*(إجراءات|إجراء|خيارات)\s*$/.test(cell.textContent)
-  )
-  if (index < 0) return
+    /^\s*(إجراءات|إجراء|خيارات)\s*$/.test(cell.textContent),
+  );
+  if (index < 0) return;
 
   for (const row of table.rows) {
-    let pos = 0
+    let pos = 0;
     for (const cell of [...row.cells]) {
-      const span = cell.colSpan || 1
+      const span = cell.colSpan || 1;
       if (index >= pos && index < pos + span) {
-        if (span > 1) cell.colSpan = span - 1
-        else cell.remove()
-        break
+        if (span > 1) cell.colSpan = span - 1;
+        else cell.remove();
+        break;
       }
-      pos += span
+      pos += span;
     }
   }
 }
 
 function cleanTable(source) {
-  const table = source.cloneNode(true)
+  const table = source.cloneNode(true);
   table
-    .querySelectorAll('.no-print, .print-spacer, .hidden, colgroup, script, button, .btn')
-    .forEach((node) => node.remove())
-  table.querySelectorAll('[style]').forEach((node) => node.removeAttribute('style'))
-  table.removeAttribute('style')
-  table.removeAttribute('id')
-  dropActionColumns(table)
+    .querySelectorAll(
+      ".no-print, .print-spacer, .hidden, colgroup, script, button, .btn",
+    )
+    .forEach((node) => node.remove());
+  table
+    .querySelectorAll("[style]")
+    .forEach((node) => node.removeAttribute("style"));
+  table.removeAttribute("style");
+  table.removeAttribute("id");
+  dropActionColumns(table);
   // نحذف أسماء الأصناف حتى لا يؤثر تنسيق الصفحة الأصلية، فتتطابق المعاينة مع الطباعة
-  table.querySelectorAll('[class]').forEach((node) => node.removeAttribute('class'))
+  table
+    .querySelectorAll("[class]")
+    .forEach((node) => node.removeAttribute("class"));
   // الخلية الفارغة تحمل مسافة غير منكسرة، فيأخذ صفها ارتفاع سطر كامل مثل الصفوف الممتلئة
-  table.querySelectorAll('td').forEach((cell) => {
-    if (!cell.children.length && !cell.textContent.trim()) cell.textContent = '\u00a0'
-  })
-  table.className = 'pd-table'
-  return table
+  table.querySelectorAll("td").forEach((cell) => {
+    if (!cell.children.length && !cell.textContent.trim())
+      cell.textContent = "\u00a0";
+  });
+  table.className = "pd-table";
+  return table;
 }
 
 // يجمع الجداول الظاهرة الآن في الصفحة + العنوان والملاحظات
 function collectSource(pageEl) {
-  const tables = [...pageEl.querySelectorAll('table')].filter(
-    (table) => table.offsetParent !== null && table.tBodies[0]?.rows.length
-  )
-  if (!tables.length) return null
+  const tables = [...pageEl.querySelectorAll("table")].filter(
+    (table) => table.offsetParent !== null && table.tBodies[0]?.rows.length,
+  );
+  if (!tables.length) return null;
 
-  const titleEl = pageEl.querySelector('.page-title')?.cloneNode(true)
-  titleEl?.querySelectorAll('.dept-badge').forEach((node) => node.remove())
+  const titleEl = pageEl.querySelector(".page-title")?.cloneNode(true);
+  titleEl?.querySelectorAll(".dept-badge").forEach((node) => node.remove());
 
-  const notes = [...pageEl.querySelectorAll('.count, .print-meta')]
+  const notes = [...pageEl.querySelectorAll(".count, .print-meta")]
     .filter((node) => node.offsetParent !== null && node.textContent.trim())
-    .map((node) => node.textContent.trim().replace(/\s+/g, ' '))
+    .map((node) => node.textContent.trim().replace(/\s+/g, " "));
 
   return {
-    title: titleEl?.textContent.trim() || 'كشف',
+    title: titleEl?.textContent.trim() || "كشف",
     notes,
     tables: tables.map(cleanTable),
-  }
+  };
 }
 
 /* ================== توزيع الأعمدة على أوراق ================== */
-const COL_CAP = 80 * MM // أقصى عرض نحسبه للعمود الواحد (الأعمدة الأعرض تلتف نصوصها)
+const COL_CAP = 80 * MM; // أقصى عرض نحسبه للعمود الواحد (الأعمدة الأعرض تلتف نصوصها)
 
 // عدد الأعمدة + «الكتل» التي لا تنفصل (العمود مع الأعمدة الفرعية تحته، مثل مدين ودائن)
 function columnInfo(table) {
-  const headRows = table.tHead ? [...table.tHead.rows] : []
-  let first = headRows[0] ?? table.tBodies[0]?.rows[0]
-  if (headRows.length > 1 && headRows[0].cells.length === 1) first = headRows[1]
-  if (!first) return { n: 0, blocks: [] }
+  const headRows = table.tHead ? [...table.tHead.rows] : [];
+  let first = headRows[0] ?? table.tBodies[0]?.rows[0];
+  if (headRows.length > 1 && headRows[0].cells.length === 1)
+    first = headRows[1];
+  if (!first) return { n: 0, blocks: [] };
 
-  const blocks = []
-  let pos = 0
+  const blocks = [];
+  let pos = 0;
   for (const cell of first.cells) {
-    const span = cell.colSpan || 1
-    blocks.push([pos, pos + span])
-    pos += span
+    const span = cell.colSpan || 1;
+    blocks.push([pos, pos + span]);
+    pos += span;
   }
-  return { n: pos, blocks }
+  return { n: pos, blocks };
 }
 
 // اسم كل عمود (عنوان المجموعة / العنوان الفرعي) لاستعماله في إخفاء الأعمدة وضبط عرضها
 function columnLabels(table) {
-  const { n } = columnInfo(table)
-  const parts = Array.from({ length: n }, () => [])
-  const carry = []
+  const { n } = columnInfo(table);
+  const parts = Array.from({ length: n }, () => []);
+  const carry = [];
   for (const row of table.tHead ? table.tHead.rows : []) {
-    let pos = 0
+    let pos = 0;
     for (const cell of row.cells) {
-      while (carry[pos] > 0) pos++
-      const span = cell.colSpan || 1
-      const text = cell.textContent.trim().replace(/\s+/g, ' ')
-      for (let c = pos; c < pos + span && c < n; c++) parts[c].push(text)
-      if ((cell.rowSpan || 1) > 1) for (let c = pos; c < pos + span; c++) carry[c] = cell.rowSpan
-      pos += span
+      while (carry[pos] > 0) pos++;
+      const span = cell.colSpan || 1;
+      const text = cell.textContent.trim().replace(/\s+/g, " ");
+      for (let c = pos; c < pos + span && c < n; c++) parts[c].push(text);
+      if ((cell.rowSpan || 1) > 1)
+        for (let c = pos; c < pos + span; c++) carry[c] = cell.rowSpan;
+      pos += span;
     }
-    for (let c = 0; c < carry.length; c++) if (carry[c] > 0) carry[c]--
+    for (let c = 0; c < carry.length; c++) if (carry[c] > 0) carry[c]--;
   }
 
-  const seen = new Map()
+  const seen = new Map();
   return parts.map((list, i) => {
-    let label = list.filter((text, k) => text && list.indexOf(text) === k).join(' / ') || `عمود ${i + 1}`
-    const count = (seen.get(label) ?? 0) + 1
-    seen.set(label, count)
-    if (count > 1) label += ` (${count})`
-    return label
-  })
+    let label =
+      list.filter((text, k) => text && list.indexOf(text) === k).join(" / ") ||
+      `عمود ${i + 1}`;
+    const count = (seen.get(label) ?? 0) + 1;
+    seen.set(label, count);
+    if (count > 1) label += ` (${count})`;
+    return label;
+  });
 }
 
-const NUMERIC = /^[+\-−(]?[\d٠-٩][\d٠-٩,٬.٫\s)]*$/
+const NUMERIC = /^[+\-−(]?[\d٠-٩][\d٠-٩,٬.٫\s)]*$/;
 
-const leafLabel = (label) => String(label).split(' / ').pop()
-const isAmountLabel = (label) => /مدين|دائن|المبلغ|الرصيد/.test(leafLabel(label))
+const leafLabel = (label) => String(label).split(" / ").pop();
+const isAmountLabel = (label) =>
+  /مدين|دائن|المبلغ|الرصيد/.test(leafLabel(label));
 
 // «مدين» و«دائن» المتجاورتان تُعدّان كتلة واحدة فلا تنفصلان على ورقتين
 function mergeDebitCredit(blocks, labels) {
-  const out = []
+  const out = [];
   for (const block of blocks) {
-    const last = out[out.length - 1]
-    const single = (b) => b[1] - b[0] === 1
-    if (last && single(last) && single(block) && leafLabel(labels[last[0]]) === 'مدين' && leafLabel(labels[block[0]]) === 'دائن') {
-      last[1] = block[1]
+    const last = out[out.length - 1];
+    const single = (b) => b[1] - b[0] === 1;
+    if (
+      last &&
+      single(last) &&
+      single(block) &&
+      leafLabel(labels[last[0]]) === "مدين" &&
+      leafLabel(labels[block[0]]) === "دائن"
+    ) {
+      last[1] = block[1];
     } else {
-      out.push([...block])
+      out.push([...block]);
     }
   }
-  return out
+  return out;
 }
 
 // جدول جديد فيه الأعمدة المطلوبة فقط (بنفس الترتيب)، مع مراعاة colspan وrowspan
 function buildSlice(table, cols) {
-  const out = table.cloneNode(false)
+  const out = table.cloneNode(false);
   for (const section of table.children) {
-    if (!/^(THEAD|TBODY|TFOOT)$/.test(section.tagName)) continue
-    const newSection = section.cloneNode(false)
-    const carry = [] // أعمدة مشغولة بخلية rowspan من صف سابق
+    if (!/^(THEAD|TBODY|TFOOT)$/.test(section.tagName)) continue;
+    const newSection = section.cloneNode(false);
+    const carry = []; // أعمدة مشغولة بخلية rowspan من صف سابق
 
     for (const row of section.rows) {
-      const newRow = row.cloneNode(false)
-      let pos = 0
+      const newRow = row.cloneNode(false);
+      let pos = 0;
       for (const cell of row.cells) {
-        while (carry[pos] > 0) pos++
-        const span = cell.colSpan || 1
-        let kept = 0
-        for (let c = pos; c < pos + span; c++) if (cols.has(c)) kept++
+        while (carry[pos] > 0) pos++;
+        const span = cell.colSpan || 1;
+        let kept = 0;
+        for (let c = pos; c < pos + span; c++) if (cols.has(c)) kept++;
 
         if (kept) {
-          const copy = cell.cloneNode(true)
-          copy.colSpan = kept
-          if (!cols.has(pos)) copy.textContent = '\u00a0' // الجزء الذي بدأ في ورقة سابقة
-          newRow.append(copy)
+          const copy = cell.cloneNode(true);
+          copy.colSpan = kept;
+          if (!cols.has(pos)) copy.textContent = "\u00a0"; // الجزء الذي بدأ في ورقة سابقة
+          newRow.append(copy);
         }
-        const rowSpan = cell.rowSpan || 1
-        if (rowSpan > 1) for (let c = pos; c < pos + span; c++) carry[c] = rowSpan
-        pos += span
+        const rowSpan = cell.rowSpan || 1;
+        if (rowSpan > 1)
+          for (let c = pos; c < pos + span; c++) carry[c] = rowSpan;
+        pos += span;
       }
-      for (let c = 0; c < carry.length; c++) if (carry[c] > 0) carry[c]--
-      newSection.append(newRow)
+      for (let c = 0; c < carry.length; c++) if (carry[c] > 0) carry[c]--;
+      newSection.append(newRow);
     }
-    out.append(newSection)
+    out.append(newSection);
   }
-  return out
+  return out;
 }
 
 function makeContext(source) {
-  const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
   return {
     title: source.title,
-    dept: DEPARTMENTS[state.dept] ?? '',
+    dept: DEPARTMENTS[state.dept] ?? "",
     date: `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`,
-    note: source.notes.join('\n'),
-  }
+    note: source.notes.join("\n"),
+  };
 }
 
-const arabicToLatin = (text) => String(text).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+const arabicToLatin = (text) =>
+  String(text).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
 // أرقام الصفحات من نص مثل «1,3-5» (الفاصلة العربية والأرقام العربية مقبولة)
 function parsePages(text) {
-  const pages = new Set()
+  const pages = new Set();
   for (const token of arabicToLatin(text).split(/[,،\s]+/)) {
-    const m = token.match(/^(\d+)(?:-(\d+))?$/)
-    if (!m) continue
-    const a = Number(m[1])
-    const b = m[2] ? Number(m[2]) : a
-    for (let i = Math.min(a, b); i <= Math.max(a, b) && i <= 2000; i++) pages.add(i)
+    const m = token.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = m[2] ? Number(m[2]) : a;
+    for (let i = Math.min(a, b); i <= Math.max(a, b) && i <= 2000; i++)
+      pages.add(i);
   }
-  return pages
+  return pages;
 }
 
 // هل تظهر الترويسة/التذييل في الصفحة رقم page من total؟
 function visibleOn(mode, pagesText, page, total) {
-  if (mode === 'none') return false
-  if (mode === 'first') return page === 1
-  if (mode === 'last') return page === total
-  if (mode === 'custom') return parsePages(pagesText).has(page)
-  return true
+  if (mode === "none") return false;
+  if (mode === "first") return page === 1;
+  if (mode === "last") return page === total;
+  if (mode === "custom") return parsePages(pagesText).has(page);
+  return true;
 }
 
+// اسم البرنامج صغيراً أسفل يسار كل ورقة
+const BRAND_HTML = '<span class="pd-brand">DOCS FLOW</span>';
+
 const REPEAT_OPTIONS = [
-  ['all', 'كل الصفحات'],
-  ['first', 'الصفحة الأولى فقط'],
-  ['last', 'الصفحة الأخيرة فقط'],
-  ['custom', 'صفحات معينة'],
-  ['none', 'بدون (لا تظهر)'],
-]
+  ["all", "كل الصفحات"],
+  ["first", "الصفحة الأولى فقط"],
+  ["last", "الصفحة الأخيرة فقط"],
+  ["custom", "صفحات معينة"],
+  ["none", "بدون (لا تظهر)"],
+];
 
 const fill = (text, ctx, info = {}) =>
-  String(text ?? '').replace(/\{(العنوان|القسم|التاريخ|الملاحظة|الصفحة|عدد الصفحات)\}/g, (_, key) => {
-    const map = {
-      العنوان: ctx.title,
-      القسم: ctx.dept,
-      التاريخ: ctx.date,
-      الملاحظة: ctx.note,
-      الصفحة: info.no,
-      'عدد الصفحات': info.total,
-    }
-    return map[key] ?? ''
-  })
+  String(text ?? "").replace(
+    /\{(العنوان|القسم|التاريخ|الملاحظة|الصفحة|عدد الصفحات)\}/g,
+    (_, key) => {
+      const map = {
+        العنوان: ctx.title,
+        القسم: ctx.dept,
+        التاريخ: ctx.date,
+        الملاحظة: ctx.note,
+        الصفحة: info.no,
+        "عدد الصفحات": info.total,
+      };
+      return map[key] ?? "";
+    },
+  );
 
 /* ================== الصور ================== */
 // الصورة تُصغَّر قبل حفظها داخل التصميم حتى لا تمتلئ مساحة التخزين
 function readImage(file, maxSide = 600) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = reject
+    const reader = new FileReader();
+    reader.onerror = reject;
     reader.onload = () => {
-      const img = new Image()
-      img.onerror = reject
+      const img = new Image();
+      img.onerror = reject;
       img.onload = () => {
-        const k = Math.min(1, maxSide / Math.max(img.width, img.height))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.max(1, Math.round(img.width * k))
-        canvas.height = Math.max(1, Math.round(img.height * k))
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-        const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png'
-        resolve({ src: canvas.toDataURL(type, 0.9), ratio: canvas.width / canvas.height })
-      }
-      img.src = reader.result
-    }
-    reader.readAsDataURL(file)
-  })
+        const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * k));
+        canvas.height = Math.max(1, Math.round(img.height * k));
+        canvas
+          .getContext("2d")
+          .drawImage(img, 0, 0, canvas.width, canvas.height);
+        const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
+        resolve({
+          src: canvas.toDataURL(type, 0.9),
+          ratio: canvas.width / canvas.height,
+        });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 /* ================== النافذة ================== */
-let overlay = null
+let overlay = null;
 
 export function openPrintDesigner({ el }) {
-  if (overlay) return
-  const source = collectSource(el)
-  if (!source) return showToast('اعرض الكشف أولاً (لا توجد بيانات للطباعة)', 'delete')
-  buildDesigner(source)
+  if (overlay) return;
+  const source = collectSource(el);
+  if (!source)
+    return showToast("اعرض الكشف أولاً (لا توجد بيانات للطباعة)", "delete");
+  buildDesigner(source);
 }
 
 function buildDesigner(source) {
-  const ctx = makeContext(source)
+  const ctx = makeContext(source);
 
-  let templates = allTemplates()
-  let tpl = null // التصميم الجاري تعديله (نسخة)
-  let selectedId = null
-  let dirty = false
-  let zoomMode = 'fit'
-  let deleteArmed = false
-  let deleteTimer = null
+  let templates = allTemplates();
+  let tpl = null; // التصميم الجاري تعديله (نسخة)
+  let selectedId = null;
+  let dirty = false;
+  let zoomMode = "fit";
+  let deleteArmed = false;
+  let deleteTimer = null;
 
-  overlay = document.createElement('div')
-  overlay.className = 'pd-overlay pd-edit'
-  overlay.dir = 'rtl'
+  overlay = document.createElement("div");
+  overlay.className = "pd-overlay pd-edit";
+  overlay.dir = "rtl";
   overlay.innerHTML = `
     <div class="pd-top">
       <div class="pd-row">
@@ -414,7 +499,10 @@ function buildDesigner(source) {
         <label class="pd-f">الورق
           <select data-g="page" data-k="paper">${options(Object.keys(PAPERS).map((p) => [p, p]))}</select></label>
         <label class="pd-f">الاتجاه
-          <select data-g="page" data-k="orientation">${options([['portrait', 'طولي'], ['landscape', 'عرضي']])}</select></label>
+          <select data-g="page" data-k="orientation">${options([
+            ["portrait", "طولي"],
+            ["landscape", "عرضي"],
+          ])}</select></label>
         <label class="pd-f">الهامش (مم)
           <input data-g="page" data-k="margin" data-t="num" type="number" min="0" max="40" step="1" /></label>
         <label class="pd-f">ارتفاع الترويسة (مم)
@@ -422,7 +510,14 @@ function buildDesigner(source) {
         <label class="pd-f">ارتفاع التذييل (مم)
           <input data-g="page" data-k="footerH" data-t="num" type="number" min="0" max="100" step="1" /></label>
         <label class="pd-f">التكبير
-          <select class="pd-zoom">${options([['fit', 'ملاءمة'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%']])}</select></label>
+          <select class="pd-zoom">${options([
+            ["fit", "ملاءمة"],
+            ["0.5", "50%"],
+            ["0.75", "75%"],
+            ["1", "100%"],
+            ["1.25", "125%"],
+            ["1.5", "150%"],
+          ])}</select></label>
       </div>
     </div>
 
@@ -431,7 +526,10 @@ function buildDesigner(source) {
         <div class="pd-box">
           <h4>إضافة عنصر</h4>
           <label class="pd-pf">أضفه في
-            <select class="pd-add-zone">${options([['header', 'الترويسة'], ['footer', 'التذييل']])}</select></label>
+            <select class="pd-add-zone">${options([
+              ["header", "الترويسة"],
+              ["footer", "التذييل"],
+            ])}</select></label>
           <div class="pd-btns" style="margin-top:8px">
             <button class="btn btn-light pd-add-text" type="button">+ نص</button>
             <button class="btn btn-light pd-add-image" type="button">+ صورة / لوغو</button>
@@ -496,7 +594,10 @@ function buildDesigner(source) {
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="equalRows" data-t="bool" type="checkbox" /> جعل ارتفاع كل الصفوف متساوياً</label>
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="keepDocs" data-t="bool" type="checkbox" /> عدم تقسيم المستند الواحد بين صفحتين</label>
             <label class="pd-pf wide">الجدول العريض
-              <select data-g="table" data-k="wide">${options([['split', 'نقل الأعمدة الزائدة إلى ورقة ثانية'], ['shrink', 'تصغيره ليلائم عرض الصفحة']])}</select></label>
+              <select data-g="table" data-k="wide">${options([
+                ["split", "نقل الأعمدة الزائدة إلى ورقة ثانية"],
+                ["shrink", "تصغيره ليلائم عرض الصفحة"],
+              ])}</select></label>
             <label class="pd-pf wide">أعمدة تتكرر في كل ورقة (من البداية)
               <input data-g="table" data-k="repeat" data-t="num" type="number" min="0" max="5" step="1" /></label>
           </div>
@@ -504,723 +605,817 @@ function buildDesigner(source) {
       </aside>
       <div class="pd-stage"><div class="pd-scale"></div></div>
     </div>
-  `
-  document.body.appendChild(overlay)
+  `;
+  document.body.appendChild(overlay);
 
-  const q = (selector) => overlay.querySelector(selector)
-  const stage = q('.pd-stage')
-  const scaleBox = q('.pd-scale')
-  const propsBox = q('.pd-props')
-  const tplSelect = q('.pd-tpl')
-  const nameInput = q('.pd-name')
-  const fileInput = q('.pd-file')
+  const q = (selector) => overlay.querySelector(selector);
+  const stage = q(".pd-stage");
+  const scaleBox = q(".pd-scale");
+  const propsBox = q(".pd-props");
+  const tplSelect = q(".pd-tpl");
+  const nameInput = q(".pd-name");
+  const fileInput = q(".pd-file");
 
   /* ---------- الورقة (تُبنى مرة واحدة، والجدول لا يُعاد رسمه) ---------- */
-  const sheet = document.createElement('div')
-  sheet.className = 'pd-sheet'
-  const inner = document.createElement('div')
-  inner.className = 'pd-inner'
-  inner.innerHTML = '<div class="pd-papers"></div>'
-  sheet.appendChild(inner)
-  scaleBox.appendChild(sheet)
+  const sheet = document.createElement("div");
+  sheet.className = "pd-sheet";
+  const inner = document.createElement("div");
+  inner.className = "pd-inner";
+  inner.innerHTML = '<div class="pd-papers"></div>';
+  sheet.appendChild(inner);
+  scaleBox.appendChild(sheet);
 
-  const papers = inner.querySelector('.pd-papers')
+  const papers = inner.querySelector(".pd-papers");
 
   /* ---------- تفضيلات الأعمدة (لكل كشف على حدة، وليست جزءاً من التصميم) ---------- */
-  const PREFS_KEY = `print-cols:${source.title}`
-  let prefs = { hidden: {}, mm: {}, amountMm: 0 }
+  const PREFS_KEY = `print-cols:${source.title}`;
+  let prefs = { hidden: {}, mm: {}, amountMm: 0 };
   try {
-    const stored = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null')
-    if (stored) prefs = { hidden: stored.hidden ?? {}, mm: stored.mm ?? {}, amountMm: stored.amountMm ?? 0 }
+    const stored = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+    if (stored)
+      prefs = {
+        hidden: stored.hidden ?? {},
+        mm: stored.mm ?? {},
+        amountMm: stored.amountMm ?? 0,
+      };
   } catch {
     /* لا يهم */
   }
   const savePrefs = () => {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch {
       /* لا يهم */
     }
-  }
+  };
 
   // عرض كل عمود (بالبكسل) من عيّنة صفوف، وهل هو عمود أرقام
   function measureColumns(table, n) {
-    const probe = document.createElement('div')
-    probe.className = 'pd-measure'
-    const copy = table.cloneNode(false)
+    const probe = document.createElement("div");
+    probe.className = "pd-measure";
+    const copy = table.cloneNode(false);
     for (const section of table.children) {
-      if (!/^(THEAD|TBODY|TFOOT)$/.test(section.tagName)) continue
-      const part = section.cloneNode(false)
-      const limit = section.tagName === 'TBODY' ? 60 : 20
-        ;[...section.rows].slice(0, limit).forEach((row) => part.append(row.cloneNode(true)))
-      copy.append(part)
+      if (!/^(THEAD|TBODY|TFOOT)$/.test(section.tagName)) continue;
+      const part = section.cloneNode(false);
+      const limit = section.tagName === "TBODY" ? 60 : 20;
+      [...section.rows]
+        .slice(0, limit)
+        .forEach((row) => part.append(row.cloneNode(true)));
+      copy.append(part);
     }
-    probe.append(copy)
-    inner.append(probe)
+    probe.append(copy);
+    inner.append(probe);
 
     const full = [...copy.rows].find(
-      (row) => row.cells.length === n && [...row.cells].every((cell) => cell.colSpan === 1)
-    )
-    let result = null
+      (row) =>
+        row.cells.length === n &&
+        [...row.cells].every((cell) => cell.colSpan === 1),
+    );
+    let result = null;
     if (full) {
-      const widths = [...full.cells].map((cell) => Math.min(cell.offsetWidth, COL_CAP))
-      const filled = new Array(n).fill(0)
-      const numeric = new Array(n).fill(0)
-      const length = new Array(n).fill(0)
+      const widths = [...full.cells].map((cell) =>
+        Math.min(cell.offsetWidth, COL_CAP),
+      );
+      const filled = new Array(n).fill(0);
+      const numeric = new Array(n).fill(0);
+      const length = new Array(n).fill(0);
       for (const row of copy.tBodies[0]?.rows ?? []) {
-        if (row.cells.length !== n) continue
-          ;[...row.cells].forEach((cell, c) => {
-            const text = cell.textContent.trim()
-            if (!text) return
-            filled[c]++
-            if (NUMERIC.test(text)) numeric[c]++
-            length[c] += text.length
-          })
+        if (row.cells.length !== n) continue;
+        [...row.cells].forEach((cell, c) => {
+          const text = cell.textContent.trim();
+          if (!text) return;
+          filled[c]++;
+          if (NUMERIC.test(text)) numeric[c]++;
+          length[c] += text.length;
+        });
       }
       result = {
         widths,
-        numeric: filled.map((count, c) => count > 0 && numeric[c] / count >= 0.9),
-        money: filled.map((count, c) => count > 0 && numeric[c] / count >= 0.9 && length[c] / count >= 7),
-      }
+        numeric: filled.map(
+          (count, c) => count > 0 && numeric[c] / count >= 0.9,
+        ),
+        money: filled.map(
+          (count, c) =>
+            count > 0 && numeric[c] / count >= 0.9 && length[c] / count >= 7,
+        ),
+      };
     }
-    probe.remove()
-    return result
+    probe.remove();
+    return result;
   }
 
   // أعمدة المبالغ (مدين/دائن...) بعرض واحد متساوي، والبيان وأمثاله أعرض، وما يكتبه المستخدم بالمليمتر هو الأقوى
   function columnWeights(measured, labels) {
-    const { widths, numeric, money } = measured
+    const { widths, numeric, money } = measured;
     // عمود مبالغ: اسمه مدين/دائن/المبلغ/الرصيد، أو أرقام طويلة بفواصل (وليس رقم مستند أو صك)
-    const amount = widths.map((_, c) => isAmountLabel(labels[c]) || (numeric[c] && money[c]))
-    const autoAmount = Math.max(24 * MM, ...widths.filter((_, c) => amount[c]))
-    const amountWidth = prefs.amountMm > 0 ? prefs.amountMm * MM : autoAmount
+    const amount = widths.map(
+      (_, c) => isAmountLabel(labels[c]) || (numeric[c] && money[c]),
+    );
+    const autoAmount = Math.max(24 * MM, ...widths.filter((_, c) => amount[c]));
+    const amountWidth = prefs.amountMm > 0 ? prefs.amountMm * MM : autoAmount;
 
-    const weights = []
-    const fixed = []
+    const weights = [];
+    const fixed = [];
     widths.forEach((natural, c) => {
-      const custom = prefs.mm[labels[c]]
+      const custom = prefs.mm[labels[c]];
       if (custom > 0) {
-        weights.push(custom * MM)
-        fixed.push(true)
+        weights.push(custom * MM);
+        fixed.push(true);
       } else if (amount[c]) {
-        weights.push(amountWidth)
-        fixed.push(true)
-      } else if (/البيان|الشرح|التفاصيل|الملاحظات/.test(labels[c]) || natural >= COL_CAP * 0.6) {
-        weights.push(Math.min(Math.max(natural, autoAmount * 2.2), COL_CAP * 1.6))
-        fixed.push(false)
+        weights.push(amountWidth);
+        fixed.push(true);
+      } else if (
+        /البيان|الشرح|التفاصيل|الملاحظات/.test(labels[c]) ||
+        natural >= COL_CAP * 0.6
+      ) {
+        weights.push(
+          Math.min(Math.max(natural, autoAmount * 2.2), COL_CAP * 1.6),
+        );
+        fixed.push(false);
       } else {
-        weights.push(natural)
-        fixed.push(false)
+        weights.push(natural);
+        fixed.push(false);
       }
-    })
-    return { weights, fixed }
+    });
+    return { weights, fixed };
   }
 
   // يقسم الكتل على أوراق: كل كتلة (عمود أو عمود مع فروعه) تبقى كاملة في ورقة واحدة
   function planSlices(table, weights, labels) {
-    const blocks = mergeDebitCredit(columnInfo(table).blocks, labels)
-    if (blocks.length < 2) return null
+    const blocks = mergeDebitCredit(columnInfo(table).blocks, labels);
+    if (blocks.length < 2) return null;
 
-    const avail = contentWidth(tpl) * MM
-    const blockWidth = ([a, b]) => weights.slice(a, b).reduce((sum, w) => sum + w, 0)
-    if (blocks.reduce((sum, block) => sum + blockWidth(block), 0) <= avail) return null // تكفي ورقة واحدة
+    const avail = contentWidth(tpl) * MM;
+    const blockWidth = ([a, b]) =>
+      weights.slice(a, b).reduce((sum, w) => sum + w, 0);
+    if (blocks.reduce((sum, block) => sum + blockWidth(block), 0) <= avail)
+      return null; // تكفي ورقة واحدة
 
-    let repeat = Math.max(0, Math.min(Math.floor(tpl.table.repeat || 0), blocks.length - 1))
-    let base = blocks.slice(0, repeat)
-    let baseWidth = base.reduce((sum, block) => sum + blockWidth(block), 0)
+    let repeat = Math.max(
+      0,
+      Math.min(Math.floor(tpl.table.repeat || 0), blocks.length - 1),
+    );
+    let base = blocks.slice(0, repeat);
+    let baseWidth = base.reduce((sum, block) => sum + blockWidth(block), 0);
     if (baseWidth >= avail * 0.7) {
       // الأعمدة المتكررة تأخذ مساحة كبيرة: نلغي التكرار
-      repeat = 0
-      base = []
-      baseWidth = 0
+      repeat = 0;
+      base = [];
+      baseWidth = 0;
     }
 
-    const groups = []
-    let current = []
-    let used = baseWidth
+    const groups = [];
+    let current = [];
+    let used = baseWidth;
     for (const block of blocks.slice(repeat)) {
-      const w = blockWidth(block)
+      const w = blockWidth(block);
       if (current.length && used + w > avail) {
-        groups.push(current)
-        current = []
-        used = baseWidth
+        groups.push(current);
+        current = [];
+        used = baseWidth;
       }
-      current.push(block)
-      used += w
+      current.push(block);
+      used += w;
     }
-    if (current.length) groups.push(current)
-    if (groups.length < 2) return null
+    if (current.length) groups.push(current);
+    if (groups.length < 2) return null;
 
     return groups.map((group) => {
-      const cols = new Set()
-      for (const [a, b] of [...base, ...group]) for (let c = a; c < b; c++) cols.add(c)
-      return cols
-    })
+      const cols = new Set();
+      for (const [a, b] of [...base, ...group])
+        for (let c = a; c < b; c++) cols.add(c);
+      return cols;
+    });
   }
 
   // عرض ثابت لكل عمود: المبالغ والأعمدة المحددة بالمليمتر تبقى بعرضها بالضبط،
   // والأعمدة الأخرى تتقاسم المساحة المتبقية من الصفحة
   function applyWidths(table, weights, fixed) {
-    const avail = contentWidth(tpl) * MM
-    let widths = [...weights]
-    const sum = widths.reduce((total, w) => total + w, 0)
-    let tableWidth = `${Math.round(sum)}px`
-    let asPercent = false
+    const avail = contentWidth(tpl) * MM;
+    let widths = [...weights];
+    const sum = widths.reduce((total, w) => total + w, 0);
+    let tableWidth = `${Math.round(sum)}px`;
+    let asPercent = false;
 
     if (sum < avail) {
-      const flexSum = widths.reduce((total, w, c) => total + (fixed[c] ? 0 : w), 0)
+      const flexSum = widths.reduce(
+        (total, w, c) => total + (fixed[c] ? 0 : w),
+        0,
+      );
       if (flexSum > 0) {
-        const factor = (flexSum + (avail - sum)) / flexSum
-        widths = widths.map((w, c) => (fixed[c] ? w : w * factor))
-        asPercent = true
-        tableWidth = '100%'
+        const factor = (flexSum + (avail - sum)) / flexSum;
+        widths = widths.map((w, c) => (fixed[c] ? w : w * factor));
+        asPercent = true;
+        tableWidth = "100%";
       }
     }
 
-    const total = widths.reduce((t, w) => t + w, 0)
-    const group = document.createElement('colgroup')
+    const total = widths.reduce((t, w) => t + w, 0);
+    const group = document.createElement("colgroup");
     for (const w of widths) {
-      const col = document.createElement('col')
-      col.style.width = asPercent ? `${((w / total) * 100).toFixed(3)}%` : `${Math.round(w)}px`
-      group.append(col)
+      const col = document.createElement("col");
+      col.style.width = asPercent
+        ? `${((w / total) * 100).toFixed(3)}%`
+        : `${Math.round(w)}px`;
+      group.append(col);
     }
-    table.insertBefore(group, table.firstChild)
-    table.style.tableLayout = 'fixed'
-    table.style.width = tableWidth
+    table.insertBefore(group, table.firstChild);
+    table.style.tableLayout = "fixed";
+    table.style.width = tableWidth;
   }
 
-  const autoWidths = {} // العرض المحسوب لكل عمود (لإظهاره في خانة العرض)
+  const autoWidths = {}; // العرض المحسوب لكل عمود (لإظهاره في خانة العرض)
 
   // يبني أجزاء الجداول ثم يوزعها على الصفحات (تُعاد عند تغيير الورق أو الهامش أو الأعمدة...)
   function buildBody() {
-    for (const key of Object.keys(autoWidths)) delete autoWidths[key]
-    const list = []
+    for (const key of Object.keys(autoWidths)) delete autoWidths[key];
+    const list = [];
 
     for (const table of source.tables) {
       // 1) الأعمدة المحذوفة
-      const labels = columnLabels(table)
-      let visible = labels.map((_, c) => c).filter((c) => !prefs.hidden[labels[c]])
-      if (!visible.length) visible = labels.map((_, c) => c)
-      const working = visible.length < labels.length ? buildSlice(table, new Set(visible)) : table
-      const visLabels = visible.map((c) => labels[c])
+      const labels = columnLabels(table);
+      let visible = labels
+        .map((_, c) => c)
+        .filter((c) => !prefs.hidden[labels[c]]);
+      if (!visible.length) visible = labels.map((_, c) => c);
+      const working =
+        visible.length < labels.length
+          ? buildSlice(table, new Set(visible))
+          : table;
+      const visLabels = visible.map((c) => labels[c]);
 
       // 2) عرض الأعمدة وتوزيعها على الأوراق
-      const { n } = columnInfo(working)
-      const measured = n ? measureColumns(working, n) : null
-      const sized = measured ? columnWeights(measured, visLabels) : null
-      const weights = sized?.weights ?? null
-      const plan = weights && tpl.table.wide === 'split' ? planSlices(working, weights, visLabels) : null
-      if (weights) visLabels.forEach((label, c) => (autoWidths[label] = weights[c]))
+      const { n } = columnInfo(working);
+      const measured = n ? measureColumns(working, n) : null;
+      const sized = measured ? columnWeights(measured, visLabels) : null;
+      const weights = sized?.weights ?? null;
+      const plan =
+        weights && tpl.table.wide === "split"
+          ? planSlices(working, weights, visLabels)
+          : null;
+      if (weights)
+        visLabels.forEach((label, c) => (autoWidths[label] = weights[c]));
 
       const parts = plan
-        ? plan.map((cols) => ({ node: buildSlice(working, cols), cols: [...cols].sort((a, b) => a - b) }))
-        : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }]
+        ? plan.map((cols) => ({
+            node: buildSlice(working, cols),
+            cols: [...cols].sort((a, b) => a - b),
+          }))
+        : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }];
 
       parts.forEach(({ node, cols }, index) => {
-        if (weights) applyWidths(node, cols.map((c) => weights[c]), cols.map((c) => sized.fixed[c]))
+        if (weights)
+          applyWidths(
+            node,
+            cols.map((c) => weights[c]),
+            cols.map((c) => sized.fixed[c]),
+          );
         list.push({
           node,
           newpage: index > 0,
-          labelText: parts.length > 1 ? `الجزء ${index + 1} من ${parts.length}` : '',
-        })
-      })
+          labelText:
+            parts.length > 1 ? `الجزء ${index + 1} من ${parts.length}` : "",
+        });
+      });
     }
 
-    layoutPages(measureParts(list))
-    showAutoWidths()
+    layoutPages(measureParts(list));
+    showAutoWidths();
   }
 
   // يقيس ارتفاع كل صف (وعنوان الجدول والمجاميع) بالعرض الحقيقي للصفحة
   function measureParts(list) {
-    const box = document.createElement('div')
-    box.className = 'pd-measure-page'
-    box.style.width = `${contentWidth(tpl)}mm`
-    inner.append(box)
+    const box = document.createElement("div");
+    box.className = "pd-measure-page";
+    box.style.width = `${contentWidth(tpl)}mm`;
+    inner.append(box);
 
     const holders = list.map((part) => {
-      const wrap = document.createElement('div')
-      wrap.className = 'pd-tablewrap'
+      const wrap = document.createElement("div");
+      wrap.className = "pd-tablewrap";
       if (part.labelText) {
-        const label = document.createElement('div')
-        label.className = 'pd-part'
-        label.textContent = part.labelText
-        wrap.append(label)
+        const label = document.createElement("div");
+        label.className = "pd-part";
+        label.textContent = part.labelText;
+        wrap.append(label);
       }
-      wrap.append(part.node)
-      box.append(wrap)
-      return wrap
-    })
+      wrap.append(part.node);
+      box.append(wrap);
+      return wrap;
+    });
 
     // الجدول الأعرض من الصفحة يُصغَّر ليلائمها
     holders.forEach((wrap) => {
-      const avail = wrap.clientWidth
-      const need = wrap.querySelector('.pd-table').offsetWidth
-      if (avail && need > avail + 1) wrap.style.zoom = String(Math.floor((avail / need) * 1000) / 1000)
-    })
+      const avail = wrap.clientWidth;
+      const need = wrap.querySelector(".pd-table").offsetWidth;
+      if (avail && need > avail + 1)
+        wrap.style.zoom = String(Math.floor((avail / need) * 1000) / 1000);
+    });
 
     // ارتفاع موحّد لكل الصفوف = ارتفاع أطولها (مستندات متعددة الأسطر تُعامل كمجموعة)
     if (tpl.table.equalRows) {
-      let tallest = 0
+      let tallest = 0;
       for (const wrap of holders) {
-        for (const tb of wrap.querySelector('.pd-table').tBodies) {
+        for (const tb of wrap.querySelector(".pd-table").tBodies) {
           for (const row of tb.rows) {
-            tallest = Math.max(tallest, row.offsetHeight)
+            tallest = Math.max(tallest, row.offsetHeight);
           }
         }
       }
       if (tallest) {
         for (const wrap of holders) {
-          for (const tb of wrap.querySelector('.pd-table').tBodies) {
-            for (const row of tb.rows) row.style.height = `${tallest}px`
+          for (const tb of wrap.querySelector(".pd-table").tBodies) {
+            for (const row of tb.rows) row.style.height = `${tallest}px`;
           }
         }
       }
     }
 
-    const k = sheet.getBoundingClientRect().width / sheet.offsetWidth || 1
-    const height = (node) => (node ? node.getBoundingClientRect().height / k : 0)
+    const k = sheet.getBoundingClientRect().width / sheet.offsetWidth || 1;
+    const height = (node) =>
+      node ? node.getBoundingClientRect().height / k : 0;
 
     // يحدد بداية كل «مستند»: tbody مستقل، أو صفوف يربطها rowspan، أو صف عادي
     const markDocs = (table) => {
-      const rows = []
-      const multi = table.tBodies.length > 1
+      const rows = [];
+      const multi = table.tBodies.length > 1;
       for (const tb of table.tBodies) {
-        let until = -1
-          ;[...tb.rows].forEach((row, i) => {
-            const inside = i < until
-            rows.push({ node: row, h: height(row), start: !inside })
-            if (!inside) until = i + Math.max(1, ...[...row.cells].map((c) => c.rowSpan || 1))
-            else rows[rows.length - 1].start = false
-          })
-        if (multi) rows.find((r) => r.node === tb.rows[0]).start = true
+        let until = -1;
+        [...tb.rows].forEach((row, i) => {
+          const inside = i < until;
+          rows.push({ node: row, h: height(row), start: !inside });
+          if (!inside)
+            until =
+              i + Math.max(1, ...[...row.cells].map((c) => c.rowSpan || 1));
+          else rows[rows.length - 1].start = false;
+        });
+        if (multi) rows.find((r) => r.node === tb.rows[0]).start = true;
       }
       // ارتفاع المستند كاملاً يُسجَّل على أول صف فيه
-      let g = -1
+      let g = -1;
       rows.forEach((r, i) => {
         if (r.start) {
-          g = i
-          r.gh = 0
+          g = i;
+          r.gh = 0;
         }
-        rows[g].gh += r.h
-      })
-      return rows
-    }
+        rows[g].gh += r.h;
+      });
+      return rows;
+    };
 
     const measured = holders.map((wrap, i) => {
-      const table = wrap.querySelector('.pd-table')
+      const table = wrap.querySelector(".pd-table");
       return {
         table,
         newpage: list[i].newpage,
         labelText: list[i].labelText,
         zoom: wrap.style.zoom,
-        labelH: list[i].labelText ? height(wrap.querySelector('.pd-part')) + 1.5 * MM : 0,
+        labelH: list[i].labelText
+          ? height(wrap.querySelector(".pd-part")) + 1.5 * MM
+          : 0,
         theadH: height(table.tHead),
         tfootH: height(table.tFoot),
         rows: markDocs(table),
-      }
-    })
-    box.remove()
-    return measured
+      };
+    });
+    box.remove();
+    return measured;
   }
 
   // يوزع الصفوف على الصفحات حسب المساحة المتبقية، ثم يرسم الصفحات
   function layoutPages(parts) {
-    const [, ph] = pageSize(tpl)
-    const contentH = ph - 2 * tpl.margin
-    const capacity = (contentH - 1) * MM
-    const gap = 4 * MM
-    const keep = Boolean(tpl.table.keepDocs)
-    const headPx = tpl.headerH * MM
-    const footPx = tpl.footerH * MM
+    const [, ph] = pageSize(tpl);
+    const contentH = ph - 2 * tpl.margin;
+    const capacity = (contentH - 1) * MM;
+    const gap = 4 * MM;
+    const keep = Boolean(tpl.table.keepDocs);
+    const headPx = tpl.headerH * MM;
+    const footPx = tpl.footerH * MM;
 
     function paginate(total) {
-      const pages = []
+      const pages = [];
       const newPage = () => {
-        const no = pages.length + 1
-        const hv = visibleOn(tpl.headerMode, tpl.headerPages, no, total)
-        const fv = visibleOn(tpl.footerMode, tpl.footerPages, no, total)
-        const page = { no, chunks: [], left: capacity - (hv ? headPx : 0) - (fv ? footPx : 0) }
-        pages.push(page)
-        return page
-      }
+        const no = pages.length + 1;
+        const hv = visibleOn(tpl.headerMode, tpl.headerPages, no, total);
+        const fv = visibleOn(tpl.footerMode, tpl.footerPages, no, total);
+        const page = {
+          no,
+          chunks: [],
+          left: capacity - (hv ? headPx : 0) - (fv ? footPx : 0),
+        };
+        pages.push(page);
+        return page;
+      };
 
-      let page = newPage()
+      let page = newPage();
       for (const part of parts) {
-        if (part.newpage && page.chunks.length) page = newPage()
-        const count = part.rows.length
-        let i = 0
-        let first = true
+        if (part.newpage && page.chunks.length) page = newPage();
+        const count = part.rows.length;
+        let i = 0;
+        let first = true;
 
         while (i < count) {
-          const head = (first ? part.labelH : 0) + part.theadH
-          const need = keep ? Math.min(part.rows[i].gh ?? part.rows[i].h, capacity - head) : part.rows[i].h
+          const head = (first ? part.labelH : 0) + part.theadH;
+          const need = keep
+            ? Math.min(part.rows[i].gh ?? part.rows[i].h, capacity - head)
+            : part.rows[i].h;
           if (page.chunks.length && page.left < head + need) {
-            page = newPage()
-            continue
+            page = newPage();
+            continue;
           }
 
-          let used = head
-          let j = i
+          let used = head;
+          let j = i;
           while (j < count && used + part.rows[j].h <= page.left) {
-            used += part.rows[j].h
-            j++
+            used += part.rows[j].h;
+            j++;
           }
           // لا نقطع مستنداً في المنتصف: نرجع إلى آخر بداية مستند
           if (keep && j < count && !part.rows[j].start) {
-            let b = j
-            while (b > i && !part.rows[b].start) b--
+            let b = j;
+            while (b > i && !part.rows[b].start) b--;
             if (b > i) {
-              for (let x = b; x < j; x++) used -= part.rows[x].h
-              j = b
+              for (let x = b; x < j; x++) used -= part.rows[x].h;
+              j = b;
             }
           }
           if (j === i) {
-            used += part.rows[j].h // صف أطول من الصفحة: نضعه على أي حال
-            j++
+            used += part.rows[j].h; // صف أطول من الصفحة: نضعه على أي حال
+            j++;
           }
 
-          let foot = false
+          let foot = false;
           if (j >= count) {
             if (used + part.tfootH <= page.left || j - i <= 1) {
-              used += part.tfootH
-              foot = true
+              used += part.tfootH;
+              foot = true;
             } else {
-              j-- // المجاميع لا تتسع: ننقل آخر صف معها إلى الصفحة التالية
-              used -= part.rows[j].h
+              j--; // المجاميع لا تتسع: ننقل آخر صف معها إلى الصفحة التالية
+              used -= part.rows[j].h;
             }
           }
 
-          page.chunks.push({ part, from: i, to: j, foot, label: first })
-          page.left -= used
-          first = false
-          i = j
+          page.chunks.push({ part, from: i, to: j, foot, label: first });
+          page.left -= used;
+          first = false;
+          i = j;
         }
-        page.left -= gap
+        page.left -= gap;
       }
-      return pages
+      return pages;
     }
 
     // عدد الصفحات يؤثر في «الصفحة الأخيرة فقط»، لذلك نكرر الحساب حتى يستقر
-    let total = 1
-    let pages = paginate(total)
+    let total = 1;
+    let pages = paginate(total);
     for (let attempt = 0; attempt < 4 && pages.length !== total; attempt++) {
-      total = pages.length
-      pages = paginate(total)
+      total = pages.length;
+      pages = paginate(total);
     }
-    renderPages(pages)
+    renderPages(pages);
   }
 
   // جزء من جدول (رأس الجدول + صفوف من..إلى + المجاميع إن كان الأخير)
   function chunkNode(chunk) {
-    const { part } = chunk
-    const wrap = document.createElement('div')
-    wrap.className = 'pd-tablewrap'
-    if (part.zoom) wrap.style.zoom = part.zoom
+    const { part } = chunk;
+    const wrap = document.createElement("div");
+    wrap.className = "pd-tablewrap";
+    if (part.zoom) wrap.style.zoom = part.zoom;
 
     if (chunk.label && part.labelText) {
-      const label = document.createElement('div')
-      label.className = 'pd-part'
-      label.textContent = part.labelText
-      wrap.append(label)
+      const label = document.createElement("div");
+      label.className = "pd-part";
+      label.textContent = part.labelText;
+      wrap.append(label);
     }
 
-    const table = part.table.cloneNode(false)
-    const colgroup = part.table.querySelector('colgroup')
-    if (colgroup) table.append(colgroup.cloneNode(true))
-    if (part.table.tHead) table.append(part.table.tHead.cloneNode(true))
-    const tbody = document.createElement('tbody')
-    part.rows.slice(chunk.from, chunk.to).forEach((row) => tbody.append(row.node.cloneNode(true)))
-    table.append(tbody)
-    if (chunk.foot && part.table.tFoot) table.append(part.table.tFoot.cloneNode(true))
-    wrap.append(table)
-    return wrap
+    const table = part.table.cloneNode(false);
+    const colgroup = part.table.querySelector("colgroup");
+    if (colgroup) table.append(colgroup.cloneNode(true));
+    if (part.table.tHead) table.append(part.table.tHead.cloneNode(true));
+    const tbody = document.createElement("tbody");
+    part.rows
+      .slice(chunk.from, chunk.to)
+      .forEach((row) => tbody.append(row.node.cloneNode(true)));
+    table.append(tbody);
+    if (chunk.foot && part.table.tFoot)
+      table.append(part.table.tFoot.cloneNode(true));
+    wrap.append(table);
+    return wrap;
   }
 
   function renderPages(pages) {
-    const [pw, ph] = pageSize(tpl)
-    const total = pages.length
-    papers.replaceChildren()
+    const [pw, ph] = pageSize(tpl);
+    const total = pages.length;
+    papers.replaceChildren();
 
     for (const page of pages) {
-      const paper = document.createElement('div')
-      paper.className = 'pd-paper'
-      paper.style.width = `${pw}mm`
-      paper.style.height = `${ph}mm`
-      paper.style.padding = `${tpl.margin}mm`
+      const paper = document.createElement("div");
+      paper.className = "pd-paper";
+      paper.style.width = `${pw}mm`;
+      paper.style.height = `${ph}mm`;
+      paper.style.padding = `${tpl.margin}mm`;
 
-      const pg = document.createElement('div')
-      pg.className = 'pd-page'
-      pg.dataset.no = String(page.no)
-      pg.dataset.total = String(total)
+      const pg = document.createElement("div");
+      pg.className = "pd-page";
+      pg.dataset.no = String(page.no);
+      pg.dataset.total = String(total);
       // أقل بقليل من ارتفاع الصفحة حتى لا تظهر صفحة فارغة زائدة
-      pg.style.height = `${ph - 2 * tpl.margin - 0.4}mm`
+      pg.style.height = `${ph - 2 * tpl.margin - 0.4}mm`;
 
       const zone = (name, label, height, ghost) => {
-        const node = document.createElement('div')
-        node.className = `pd-zone pd-${name}${ghost ? ' pd-ghost' : ''}`
-        node.dataset.zone = name
-        node.dataset.label = ghost ? `${label} (لا تظهر في هذه الصفحة)` : label
-        node.style.height = `${height}mm`
-        return node
-      }
+        const node = document.createElement("div");
+        node.className = `pd-zone pd-${name}${ghost ? " pd-ghost" : ""}`;
+        node.dataset.zone = name;
+        node.dataset.label = ghost ? `${label} (لا تظهر في هذه الصفحة)` : label;
+        node.style.height = `${height}mm`;
+        return node;
+      };
 
-      const headerShown = visibleOn(tpl.headerMode, tpl.headerPages, page.no, total)
-      const footerShown = visibleOn(tpl.footerMode, tpl.footerPages, page.no, total)
+      const headerShown = visibleOn(
+        tpl.headerMode,
+        tpl.headerPages,
+        page.no,
+        total,
+      );
+      const footerShown = visibleOn(
+        tpl.footerMode,
+        tpl.footerPages,
+        page.no,
+        total,
+      );
 
       // الصفحة الأولى تحتفظ دائماً بمنطقتين للتحرير (باهتتان إن لم تظهرا في الطباعة)
-      if (headerShown || page.no === 1) pg.append(zone('header', 'الترويسة', tpl.headerH, !headerShown))
+      if (headerShown || page.no === 1)
+        pg.append(zone("header", "الترويسة", tpl.headerH, !headerShown));
 
-      const content = document.createElement('div')
-      content.className = 'pd-content'
-      page.chunks.forEach((chunk) => content.append(chunkNode(chunk)))
-      pg.append(content)
+      const content = document.createElement("div");
+      content.className = "pd-content";
+      page.chunks.forEach((chunk) => content.append(chunkNode(chunk)));
+      pg.append(content);
 
-      if (footerShown || page.no === 1) pg.append(zone('footer', 'التذييل', tpl.footerH, !footerShown))
+      if (footerShown || page.no === 1)
+        pg.append(zone("footer", "التذييل", tpl.footerH, !footerShown));
 
-      paper.append(pg)
-      papers.append(paper)
+      paper.append(pg);
+      paper.insertAdjacentHTML("beforeend", BRAND_HTML);
+      papers.append(paper);
     }
 
-    renderWatermark()
-    renderItems()
+    renderWatermark();
+    renderItems();
   }
 
   /* ---------- لوحة الأعمدة: إخفاء عمود أو تحديد عرضه بالمليمتر ---------- */
-  const colsBox = q('.pd-cols')
+  const colsBox = q(".pd-cols");
 
   // يعرض العرض التلقائي (بالمليمتر) داخل الخانات الفارغة
   function showAutoWidths() {
-    colsBox.querySelectorAll('[data-colw]').forEach((input) => {
-      const px = autoWidths[input.dataset.colw]
-      input.placeholder = px ? `${Math.round(px / MM)}` : 'تلقائي'
-    })
+    colsBox.querySelectorAll("[data-colw]").forEach((input) => {
+      const px = autoWidths[input.dataset.colw];
+      input.placeholder = px ? `${Math.round(px / MM)}` : "تلقائي";
+    });
   }
 
   function renderColumnsPanel() {
-    colsBox.replaceChildren()
-    const title = document.createElement('h4')
-    title.textContent = 'أعمدة الجدول'
-    colsBox.append(title)
+    colsBox.replaceChildren();
+    const title = document.createElement("h4");
+    title.textContent = "أعمدة الجدول";
+    colsBox.append(title);
 
-    const amountRow = document.createElement('label')
-    amountRow.className = 'pd-pf'
-    amountRow.textContent = 'عرض أعمدة المبالغ (مدين / دائن) بالمليمتر — متساوية دائماً'
-    const amountInput = document.createElement('input')
-    amountInput.type = 'number'
-    amountInput.min = '8'
-    amountInput.max = '120'
-    amountInput.step = '1'
-    amountInput.placeholder = 'تلقائي'
-    amountInput.dataset.amount = '1'
-    amountInput.value = prefs.amountMm || ''
-    amountRow.append(amountInput)
-    colsBox.append(amountRow)
+    const amountRow = document.createElement("label");
+    amountRow.className = "pd-pf";
+    amountRow.textContent =
+      "عرض أعمدة المبالغ (مدين / دائن) بالمليمتر — متساوية دائماً";
+    const amountInput = document.createElement("input");
+    amountInput.type = "number";
+    amountInput.min = "8";
+    amountInput.max = "120";
+    amountInput.step = "1";
+    amountInput.placeholder = "تلقائي";
+    amountInput.dataset.amount = "1";
+    amountInput.value = prefs.amountMm || "";
+    amountRow.append(amountInput);
+    colsBox.append(amountRow);
 
-    const hint = document.createElement('p')
-    hint.className = 'pd-hint'
+    const hint = document.createElement("p");
+    hint.className = "pd-hint";
     hint.textContent =
-      'ألغِ العلامة لحذف العمود من المطبوع. واكتب عرضه بالمليمتر في الخانة (الرقم الباهت هو العرض الحالي)، أو اتركها فارغة للتلقائي. يُحفظ هذا لهذا الكشف.'
-    colsBox.append(hint)
+      "ألغِ العلامة لحذف العمود من المطبوع. واكتب عرضه بالمليمتر في الخانة (الرقم الباهت هو العرض الحالي)، أو اتركها فارغة للتلقائي. يُحفظ هذا لهذا الكشف.";
+    colsBox.append(hint);
 
     source.tables.forEach((table) => {
       for (const label of columnLabels(table)) {
-        const row = document.createElement('div')
-        row.className = 'pd-colrow'
+        const row = document.createElement("div");
+        row.className = "pd-colrow";
 
-        const check = document.createElement('input')
-        check.type = 'checkbox'
-        check.checked = !prefs.hidden[label]
-        check.dataset.col = label
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.checked = !prefs.hidden[label];
+        check.dataset.col = label;
 
-        const name = document.createElement('span')
-        name.textContent = label
-        name.title = label
+        const name = document.createElement("span");
+        name.textContent = label;
+        name.title = label;
 
-        const width = document.createElement('input')
-        width.type = 'number'
-        width.min = '5'
-        width.max = '400'
-        width.step = '1'
-        width.dataset.colw = label
-        width.value = prefs.mm[label] || ''
+        const width = document.createElement("input");
+        width.type = "number";
+        width.min = "5";
+        width.max = "400";
+        width.step = "1";
+        width.dataset.colw = label;
+        width.value = prefs.mm[label] || "";
 
-        row.append(check, name, width)
-        colsBox.append(row)
+        row.append(check, name, width);
+        colsBox.append(row);
       }
-    })
+    });
 
-    const reset = document.createElement('button')
-    reset.type = 'button'
-    reset.className = 'btn btn-light pd-cols-reset'
-    reset.textContent = 'إظهار كل الأعمدة وإعادة العرض'
-    colsBox.append(reset)
-    showAutoWidths()
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "btn btn-light pd-cols-reset";
+    reset.textContent = "إظهار كل الأعمدة وإعادة العرض";
+    colsBox.append(reset);
+    showAutoWidths();
   }
 
   // الأرقام تُطبَّق عند الانتهاء من الكتابة (وليس مع كل رقم)
-  colsBox.addEventListener('change', (e) => {
-    const check = e.target.closest('[data-col]')
-    const width = e.target.closest('[data-colw]')
-    const amount = e.target.closest('[data-amount]')
+  colsBox.addEventListener("change", (e) => {
+    const check = e.target.closest("[data-col]");
+    const width = e.target.closest("[data-colw]");
+    const amount = e.target.closest("[data-amount]");
 
     if (check) {
-      const label = check.dataset.col
-      if (check.checked) delete prefs.hidden[label]
-      else prefs.hidden[label] = true
+      const label = check.dataset.col;
+      if (check.checked) delete prefs.hidden[label];
+      else prefs.hidden[label] = true;
 
       // لا نسمح بحذف كل الأعمدة
-      const all = source.tables.flatMap((table) => columnLabels(table))
+      const all = source.tables.flatMap((table) => columnLabels(table));
       if (all.every((name) => prefs.hidden[name])) {
-        delete prefs.hidden[label]
-        check.checked = true
-        return showToast('يجب أن يبقى عمود واحد على الأقل', 'delete')
+        delete prefs.hidden[label];
+        check.checked = true;
+        return showToast("يجب أن يبقى عمود واحد على الأقل", "delete");
       }
     } else if (width) {
-      const value = num(width.value, 0)
-      if (value >= 5) prefs.mm[width.dataset.colw] = value
+      const value = num(width.value, 0);
+      if (value >= 5) prefs.mm[width.dataset.colw] = value;
       else {
-        delete prefs.mm[width.dataset.colw]
-        width.value = ''
+        delete prefs.mm[width.dataset.colw];
+        width.value = "";
       }
     } else if (amount) {
-      const value = num(amount.value, 0)
-      prefs.amountMm = value >= 8 ? value : 0
-      if (!prefs.amountMm) amount.value = ''
+      const value = num(amount.value, 0);
+      prefs.amountMm = value >= 8 ? value : 0;
+      if (!prefs.amountMm) amount.value = "";
     } else {
-      return
+      return;
     }
 
-    savePrefs()
-    applyPage(true)
-  })
+    savePrefs();
+    applyPage(true);
+  });
 
-  colsBox.addEventListener('click', (e) => {
-    if (!e.target.closest('.pd-cols-reset')) return
-    prefs = { hidden: {}, mm: {}, amountMm: 0 }
-    savePrefs()
-    renderColumnsPanel()
-    applyPage(true)
-  })
+  colsBox.addEventListener("click", (e) => {
+    if (!e.target.closest(".pd-cols-reset")) return;
+    prefs = { hidden: {}, mm: {}, amountMm: 0 };
+    savePrefs();
+    renderColumnsPanel();
+    applyPage(true);
+  });
 
-  const getItem = (id) => tpl.items.find((item) => item.id === id)
-  const editing = () => overlay.classList.contains('pd-edit')
+  const getItem = (id) => tpl.items.find((item) => item.id === id);
+  const editing = () => overlay.classList.contains("pd-edit");
 
   /* ---------- حالة "غير محفوظ" ---------- */
   const updateDirty = () => {
-    q('.pd-dirty').textContent = dirty ? '● تعديلات غير محفوظة' : ''
-  }
+    q(".pd-dirty").textContent = dirty ? "● تعديلات غير محفوظة" : "";
+  };
   const markDirty = () => {
-    dirty = true
-    updateDirty()
-  }
+    dirty = true;
+    updateDirty();
+  };
 
   /* ---------- تطبيق إعدادات الصفحة ---------- */
   function updateScaleBox() {
     const z =
-      zoomMode === 'fit'
-        ? Math.min(1.5, Math.max(0.2, (stage.clientWidth - 48) / sheet.offsetWidth))
-        : num(zoomMode, 1)
-    sheet.style.transform = `scale(${z})`
-    scaleBox.style.width = `${sheet.offsetWidth * z}px`
-    scaleBox.style.height = `${sheet.offsetHeight * z}px`
+      zoomMode === "fit"
+        ? Math.min(
+            1.5,
+            Math.max(0.2, (stage.clientWidth - 48) / sheet.offsetWidth),
+          )
+        : num(zoomMode, 1);
+    sheet.style.transform = `scale(${z})`;
+    scaleBox.style.width = `${sheet.offsetWidth * z}px`;
+    scaleBox.style.height = `${sheet.offsetHeight * z}px`;
   }
 
   function applyPage(rebuild = true) {
-    const [pw] = pageSize(tpl)
-    sheet.style.width = `${pw}mm`
+    const [pw] = pageSize(tpl);
+    sheet.style.width = `${pw}mm`;
 
-    const t = tpl.table
-    inner.style.setProperty('--pd-fs', `${t.fontSize}pt`)
-    inner.style.setProperty('--pd-head-bg', t.headBg)
-    inner.style.setProperty('--pd-head-color', t.headColor)
-    inner.style.setProperty('--pd-border', t.border)
-    inner.classList.toggle('pd-zebra', Boolean(t.zebra))
+    const t = tpl.table;
+    inner.style.setProperty("--pd-fs", `${t.fontSize}pt`);
+    inner.style.setProperty("--pd-head-bg", t.headBg);
+    inner.style.setProperty("--pd-head-color", t.headColor);
+    inner.style.setProperty("--pd-border", t.border);
+    inner.classList.toggle("pd-zebra", Boolean(t.zebra));
 
-    if (rebuild) buildBody()
-    updateScaleBox()
+    if (rebuild) buildBody();
+    updateScaleBox();
   }
 
   /* ---------- عناصر الترويسة والتذييل ---------- */
   function buildItem(item, info) {
-    const node = document.createElement('div')
-    node.className = `pd-item pd-${item.type}`
-    node.dataset.id = item.id
-    node.style.left = `${item.x}mm`
-    node.style.top = `${item.y}mm`
-    node.style.width = `${item.w}mm`
+    const node = document.createElement("div");
+    node.className = `pd-item pd-${item.type}`;
+    node.dataset.id = item.id;
+    node.style.left = `${item.x}mm`;
+    node.style.top = `${item.y}mm`;
+    node.style.width = `${item.w}mm`;
 
-    if (item.type === 'text') {
-      node.textContent = fill(item.text, ctx, info)
-      node.style.fontFamily = `${item.font}, Tahoma, Arial, sans-serif`
-      node.style.fontSize = `${item.size}pt`
-      node.style.fontWeight = item.bold ? '700' : '400'
-      node.style.fontStyle = item.italic ? 'italic' : 'normal'
-      node.style.textDecoration = item.underline ? 'underline' : 'none'
-      node.style.color = item.color
-      node.style.textAlign = item.align
-      node.style.opacity = String(item.opacity ?? 1)
-      if (item.rotate) node.style.transform = `rotate(${item.rotate}deg)`
-    } else if (item.type === 'image') {
-      node.style.height = `${item.h}mm`
-      node.style.opacity = String(item.opacity ?? 1)
-      if (item.rotate) node.style.transform = `rotate(${item.rotate}deg)`
-      const img = document.createElement('img')
-      img.src = item.src
-      img.alt = ''
-      img.draggable = false
-      node.appendChild(img)
+    if (item.type === "text") {
+      node.textContent = fill(item.text, ctx, info);
+      node.style.fontFamily = `${item.font}, Tahoma, Arial, sans-serif`;
+      node.style.fontSize = `${item.size}pt`;
+      node.style.fontWeight = item.bold ? "700" : "400";
+      node.style.fontStyle = item.italic ? "italic" : "normal";
+      node.style.textDecoration = item.underline ? "underline" : "none";
+      node.style.color = item.color;
+      node.style.textAlign = item.align;
+      node.style.opacity = String(item.opacity ?? 1);
+      if (item.rotate) node.style.transform = `rotate(${item.rotate}deg)`;
+    } else if (item.type === "image") {
+      node.style.height = `${item.h}mm`;
+      node.style.opacity = String(item.opacity ?? 1);
+      if (item.rotate) node.style.transform = `rotate(${item.rotate}deg)`;
+      const img = document.createElement("img");
+      img.src = item.src;
+      img.alt = "";
+      img.draggable = false;
+      node.appendChild(img);
     } else {
-      node.style.height = `${item.thick}mm`
-      node.style.background = item.color
+      node.style.height = `${item.thick}mm`;
+      node.style.background = item.color;
     }
-    return node
+    return node;
   }
 
   function markSelected() {
-    inner.querySelectorAll('.pd-selected').forEach((node) => node.classList.remove('pd-selected'))
-    inner.querySelectorAll('.pd-handle').forEach((node) => node.remove())
-    if (!selectedId) return
-    const node = inner.querySelector(`.pd-item[data-id="${selectedId}"]`)
-    if (!node) return
-    node.classList.add('pd-selected')
-    const handle = document.createElement('span')
-    handle.className = 'pd-handle'
-    node.appendChild(handle)
+    inner
+      .querySelectorAll(".pd-selected")
+      .forEach((node) => node.classList.remove("pd-selected"));
+    inner.querySelectorAll(".pd-handle").forEach((node) => node.remove());
+    if (!selectedId) return;
+    const node = inner.querySelector(`.pd-item[data-id="${selectedId}"]`);
+    if (!node) return;
+    node.classList.add("pd-selected");
+    const handle = document.createElement("span");
+    handle.className = "pd-handle";
+    node.appendChild(handle);
   }
 
   function renderItems() {
-    inner.querySelectorAll('.pd-zone[data-zone]').forEach((zone) => {
-      const page = zone.closest('.pd-page')
-      const info = { no: Number(page.dataset.no), total: Number(page.dataset.total) }
+    inner.querySelectorAll(".pd-zone[data-zone]").forEach((zone) => {
+      const page = zone.closest(".pd-page");
+      const info = {
+        no: Number(page.dataset.no),
+        total: Number(page.dataset.total),
+      };
       zone.replaceChildren(
-        ...tpl.items.filter((item) => item.zone === zone.dataset.zone).map((item) => buildItem(item, info))
-      )
-    })
-    markSelected()
-    updateScaleBox()
+        ...tpl.items
+          .filter((item) => item.zone === zone.dataset.zone)
+          .map((item) => buildItem(item, info)),
+      );
+    });
+    markSelected();
+    updateScaleBox();
   }
 
   /* ---------- لوحة خصائص العنصر ---------- */
   function renderProps() {
-    const item = getItem(selectedId)
+    const item = getItem(selectedId);
     if (!item) {
       propsBox.innerHTML = `<h4>خصائص العنصر</h4>
-        <p class="pd-hint">اضغط على أي عنصر في الورقة لتعديله، أو أضف عنصراً جديداً من الأعلى.</p>`
-      return
+        <p class="pd-hint">اضغط على أي عنصر في الورقة لتعديله، أو أضف عنصراً جديداً من الأعلى.</p>`;
+      return;
     }
 
     const pos = `
       <label class="pd-pf">المنطقة
-        <select data-k="zone">${options([['header', 'الترويسة'], ['footer', 'التذييل']])}</select></label>
+        <select data-k="zone">${options([
+          ["header", "الترويسة"],
+          ["footer", "التذييل"],
+        ])}</select></label>
       <label class="pd-pf">العرض (مم)
         <input data-k="w" data-t="num" type="number" step="0.5" min="3" /></label>
       <label class="pd-pf">المسافة من اليسار (مم)
         <input data-k="x" data-t="num" type="number" step="0.5" /></label>
       <label class="pd-pf">المسافة من الأعلى (مم)
-        <input data-k="y" data-t="num" type="number" step="0.5" /></label>`
+        <input data-k="y" data-t="num" type="number" step="0.5" /></label>`;
 
-    let specific = ''
-    if (item.type === 'text') {
+    let specific = "";
+    if (item.type === "text") {
       specific = `
         <label class="pd-pf wide">النص
           <textarea data-k="text" rows="3"></textarea></label>
@@ -1231,15 +1426,19 @@ function buildDesigner(source) {
         <label class="pd-pf">اللون
           <input data-k="color" type="color" /></label>
         <label class="pd-pf">المحاذاة
-          <select data-k="align">${options([['right', 'يمين'], ['center', 'وسط'], ['left', 'يسار']])}</select></label>
+          <select data-k="align">${options([
+            ["right", "يمين"],
+            ["center", "وسط"],
+            ["left", "يسار"],
+          ])}</select></label>
         <label class="pd-pf">الشفافية (0.05–1)
           <input data-k="opacity" data-t="num" type="number" min="0.05" max="1" step="0.05" /></label>
         <label class="pd-pf">الدوران (درجة)
           <input data-k="rotate" data-t="num" type="number" min="-90" max="90" step="5" /></label>
         <label class="pd-pf pd-ck"><input data-k="bold" data-t="bool" type="checkbox" /> عريض</label>
         <label class="pd-pf pd-ck"><input data-k="italic" data-t="bool" type="checkbox" /> مائل</label>
-        <label class="pd-pf pd-ck"><input data-k="underline" data-t="bool" type="checkbox" /> تحته خط</label>`
-    } else if (item.type === 'image') {
+        <label class="pd-pf pd-ck"><input data-k="underline" data-t="bool" type="checkbox" /> تحته خط</label>`;
+    } else if (item.type === "image") {
       specific = `
         <label class="pd-pf">الارتفاع (مم)
           <input data-k="h" data-t="num" type="number" min="3" step="0.5" /></label>
@@ -1248,22 +1447,23 @@ function buildDesigner(source) {
         <label class="pd-pf">الشفافية (0.05–1)
           <input data-k="opacity" data-t="num" type="number" min="0.05" max="1" step="0.05" /></label>
         <label class="pd-pf pd-ck"><input class="pd-lock" type="checkbox" checked /> حفظ النسبة</label>
-        <button class="btn btn-light pd-replace wide" type="button">تغيير الصورة</button>`
+        <button class="btn btn-light pd-replace wide" type="button">تغيير الصورة</button>`;
     } else {
       specific = `
         <label class="pd-pf">السماكة (مم)
           <input data-k="thick" data-t="num" type="number" min="0.1" step="0.1" /></label>
         <label class="pd-pf">اللون
-          <input data-k="color" type="color" /></label>`
+          <input data-k="color" type="color" /></label>`;
     }
 
-    const titles = { text: 'نص', image: 'صورة', line: 'خط' }
+    const titles = { text: "نص", image: "صورة", line: "خط" };
     propsBox.innerHTML = `
       <h4>خصائص ${titles[item.type]}</h4>
       <div class="pd-grid">${specific}${pos}</div>
-      ${item.type === 'text'
-        ? '<p class="pd-hint">يمكنك كتابة: {العنوان} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات} فتُستبدل بقيم الكشف الحالي.</p>'
-        : ''
+      ${
+        item.type === "text"
+          ? '<p class="pd-hint">يمكنك كتابة: {العنوان} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات} فتُستبدل بقيم الكشف الحالي.</p>'
+          : ""
       }
       <div class="pd-actions">
         <button class="btn btn-light pd-center-h" type="button">توسيط أفقي</button>
@@ -1271,573 +1471,638 @@ function buildDesigner(source) {
       <div class="pd-actions">
         <button class="btn btn-light pd-dup" type="button">نسخ</button>
         <button class="btn btn-light pd-rm" type="button">حذف العنصر</button>
-      </div>`
+      </div>`;
 
-    propsBox.querySelectorAll('[data-k]').forEach((input) => {
-      const value = item[input.dataset.k]
-      if (input.type === 'checkbox') input.checked = Boolean(value)
-      else input.value = value ?? ''
-    })
+    propsBox.querySelectorAll("[data-k]").forEach((input) => {
+      const value = item[input.dataset.k];
+      if (input.type === "checkbox") input.checked = Boolean(value);
+      else input.value = value ?? "";
+    });
   }
 
   function select(id) {
-    selectedId = id
-    markSelected()
-    renderProps()
+    selectedId = id;
+    markSelected();
+    renderProps();
   }
 
   function removeSelected() {
-    if (!selectedId) return
-    tpl.items = tpl.items.filter((item) => item.id !== selectedId)
-    markDirty()
-    select(null)
-    renderItems()
+    if (!selectedId) return;
+    tpl.items = tpl.items.filter((item) => item.id !== selectedId);
+    markDirty();
+    select(null);
+    renderItems();
   }
 
   /* ---------- تعديل الخصائص (العنصر / الصفحة / الجدول) ---------- */
   function readValue(input) {
-    if (input.type === 'checkbox') return input.checked
-    if (input.dataset.t === 'num') return num(input.value, NaN)
-    return input.value
+    if (input.type === "checkbox") return input.checked;
+    if (input.dataset.t === "num") return num(input.value, NaN);
+    return input.value;
   }
 
   function onField(e) {
-    const input = e.target
-    const key = input.dataset?.k
-    if (!key) return
+    const input = e.target;
+    const key = input.dataset?.k;
+    if (!key) return;
 
-    const value = readValue(input)
-    if (typeof value === 'number' && Number.isNaN(value)) return // حقل فارغ أثناء الكتابة
+    const value = readValue(input);
+    if (typeof value === "number" && Number.isNaN(value)) return; // حقل فارغ أثناء الكتابة
 
-    const group = input.dataset.g
-    if (group === 'wm') {
-      if (key === 'opacity' && (value < 0.05 || value > 1)) return
-      tpl.watermark[key] = value
-      markDirty()
-      renderWatermark()
-      return
+    const group = input.dataset.g;
+    if (group === "wm") {
+      if (key === "opacity" && (value < 0.05 || value > 1)) return;
+      tpl.watermark[key] = value;
+      markDirty();
+      renderWatermark();
+      return;
     }
-    if (group === 'page') {
-      if (key === 'margin' && (value < 0 || value > 40)) return
-      tpl[key] = value
-      markDirty()
-      syncRepeatUI()
-      applyPage(true)
-      return
+    if (group === "page") {
+      if (key === "margin" && (value < 0 || value > 40)) return;
+      tpl[key] = value;
+      markDirty();
+      syncRepeatUI();
+      applyPage(true);
+      return;
     }
-    if (group === 'table') {
-      tpl.table[key] = value
-      markDirty()
-      applyPage(['fontSize', 'wide', 'repeat', 'equalRows', 'keepDocs'].includes(key))
-      return
+    if (group === "table") {
+      tpl.table[key] = value;
+      markDirty();
+      applyPage(
+        ["fontSize", "wide", "repeat", "equalRows", "keepDocs"].includes(key),
+      );
+      return;
     }
 
-    const item = getItem(selectedId)
-    if (!item) return
-    if (typeof value === 'number' && key in MIN && value < MIN[key]) return
-    if (key === 'opacity' && (value < 0.05 || value > 1)) return
+    const item = getItem(selectedId);
+    if (!item) return;
+    if (typeof value === "number" && key in MIN && value < MIN[key]) return;
+    if (key === "opacity" && (value < 0.05 || value > 1)) return;
 
-    item[key] = value
+    item[key] = value;
 
     // صورة: حفظ النسبة بين العرض والارتفاع
-    if (item.type === 'image' && (key === 'w' || key === 'h') && propsBox.querySelector('.pd-lock')?.checked) {
-      if (key === 'w') item.h = round(value / item.ratio)
-      else item.w = round(value * item.ratio)
-      propsBox.querySelector('[data-k="w"]').value = item.w
-      propsBox.querySelector('[data-k="h"]').value = item.h
+    if (
+      item.type === "image" &&
+      (key === "w" || key === "h") &&
+      propsBox.querySelector(".pd-lock")?.checked
+    ) {
+      if (key === "w") item.h = round(value / item.ratio);
+      else item.w = round(value * item.ratio);
+      propsBox.querySelector('[data-k="w"]').value = item.w;
+      propsBox.querySelector('[data-k="h"]').value = item.h;
     }
 
-    markDirty()
-    renderItems()
+    markDirty();
+    renderItems();
   }
-  overlay.addEventListener('input', onField)
-  overlay.addEventListener('change', onField)
+  overlay.addEventListener("input", onField);
+  overlay.addEventListener("change", onField);
 
   /* ---------- القوائم والحقول العلوية ---------- */
   function fillTplSelect() {
-    tplSelect.replaceChildren(...templates.map((t) => new Option(t.name, t.id)))
-    tplSelect.value = tpl.id
+    tplSelect.replaceChildren(
+      ...templates.map((t) => new Option(t.name, t.id)),
+    );
+    tplSelect.value = tpl.id;
   }
 
   // خانة أرقام الصفحات تظهر فقط عند اختيار «صفحات معينة»
   function syncRepeatUI() {
-    overlay.querySelectorAll('.pd-pages-input').forEach((label) => {
-      const mode = tpl[`${label.dataset.for}Mode`]
-      label.style.display = mode === 'custom' ? '' : 'none'
-    })
+    overlay.querySelectorAll(".pd-pages-input").forEach((label) => {
+      const mode = tpl[`${label.dataset.for}Mode`];
+      label.style.display = mode === "custom" ? "" : "none";
+    });
   }
 
   function syncControls() {
-    overlay.querySelectorAll('[data-g]').forEach((input) => {
-      const source = input.dataset.g === 'table' ? tpl.table : input.dataset.g === 'wm' ? tpl.watermark : tpl
-      const value = source[input.dataset.k]
-      if (input.type === 'checkbox') input.checked = Boolean(value)
-      else input.value = value ?? ''
-    })
-    nameInput.value = tpl.name
-    fillTplSelect()
-    syncRepeatUI()
+    overlay.querySelectorAll("[data-g]").forEach((input) => {
+      const source =
+        input.dataset.g === "table"
+          ? tpl.table
+          : input.dataset.g === "wm"
+            ? tpl.watermark
+            : tpl;
+      const value = source[input.dataset.k];
+      if (input.type === "checkbox") input.checked = Boolean(value);
+      else input.value = value ?? "";
+    });
+    nameInput.value = tpl.name;
+    fillTplSelect();
+    syncRepeatUI();
   }
 
   function loadTemplate(id) {
-    const found = templates.find((t) => t.id === id) ?? templates[0]
-    tpl = normalize(clone(found))
-    selectedId = null
-    dirty = false
+    const found = templates.find((t) => t.id === id) ?? templates[0];
+    tpl = normalize(clone(found));
+    selectedId = null;
+    dirty = false;
     try {
-      localStorage.setItem(LAST_KEY, tpl.id)
+      localStorage.setItem(LAST_KEY, tpl.id);
     } catch {
       /* لا يهم */
     }
-    syncControls()
-    applyPage()
-    renderProps()
-    updateDirty()
+    syncControls();
+    applyPage();
+    renderProps();
+    updateDirty();
   }
 
-  tplSelect.addEventListener('change', () => loadTemplate(tplSelect.value))
-  nameInput.addEventListener('input', () => {
-    tpl.name = nameInput.value
-    markDirty()
-  })
+  tplSelect.addEventListener("change", () => loadTemplate(tplSelect.value));
+  nameInput.addEventListener("input", () => {
+    tpl.name = nameInput.value;
+    markDirty();
+  });
 
-  q('.pd-zoom').addEventListener('change', (e) => {
-    zoomMode = e.target.value
-    updateScaleBox()
-  })
+  q(".pd-zoom").addEventListener("change", (e) => {
+    zoomMode = e.target.value;
+    updateScaleBox();
+  });
 
   /* ---------- حفظ التصاميم وحذفها ---------- */
   function save(asNew) {
-    const name = nameInput.value.trim()
-    if (!name) return showToast('اكتب اسم التصميم أولاً', 'delete')
+    const name = nameInput.value.trim();
+    if (!name) return showToast("اكتب اسم التصميم أولاً", "delete");
 
-    const copy = clone(tpl)
-    copy.name = name
+    const copy = clone(tpl);
+    copy.name = name;
     if (asNew) {
-      copy.id = uid()
-      if (templates.some((t) => t.name === name)) copy.name = `${name} (نسخة)`
+      copy.id = uid();
+      if (templates.some((t) => t.name === name)) copy.name = `${name} (نسخة)`;
     }
 
-    const saved = readSaved()
-    const index = saved.findIndex((t) => t.id === copy.id)
-    if (index >= 0) saved[index] = copy
-    else saved.push(copy)
-    if (!writeSaved(saved)) return
+    const saved = readSaved();
+    const index = saved.findIndex((t) => t.id === copy.id);
+    if (index >= 0) saved[index] = copy;
+    else saved.push(copy);
+    if (!writeSaved(saved)) return;
 
-    templates = allTemplates()
-    tpl.id = copy.id
-    tpl.name = copy.name
-    dirty = false
+    templates = allTemplates();
+    tpl.id = copy.id;
+    tpl.name = copy.name;
+    dirty = false;
     try {
-      localStorage.setItem(LAST_KEY, tpl.id)
+      localStorage.setItem(LAST_KEY, tpl.id);
     } catch {
       /* لا يهم */
     }
-    syncControls()
-    updateDirty()
-    showToast(`تم حفظ التصميم «${tpl.name}»`, 'success')
+    syncControls();
+    updateDirty();
+    showToast(`تم حفظ التصميم «${tpl.name}»`, "success");
   }
 
-  q('.pd-save').addEventListener('click', () => save(false))
-  q('.pd-saveas').addEventListener('click', () => save(true))
+  q(".pd-save").addEventListener("click", () => save(false));
+  q(".pd-saveas").addEventListener("click", () => save(true));
 
-  const delButton = q('.pd-del')
-  delButton.addEventListener('click', () => {
+  const delButton = q(".pd-del");
+  delButton.addEventListener("click", () => {
     // ضغطتان: الأولى تطلب التأكيد، والثانية تحذف
     if (!deleteArmed) {
-      deleteArmed = true
-      delButton.textContent = 'اضغط للتأكيد'
+      deleteArmed = true;
+      delButton.textContent = "اضغط للتأكيد";
       deleteTimer = setTimeout(() => {
-        deleteArmed = false
-        delButton.textContent = 'حذف التصميم'
-      }, 3000)
-      return
+        deleteArmed = false;
+        delButton.textContent = "حذف التصميم";
+      }, 3000);
+      return;
     }
-    clearTimeout(deleteTimer)
-    deleteArmed = false
-    delButton.textContent = 'حذف التصميم'
+    clearTimeout(deleteTimer);
+    deleteArmed = false;
+    delButton.textContent = "حذف التصميم";
 
-    const saved = readSaved()
-    if (!saved.some((t) => t.id === tpl.id)) return showToast('هذا التصميم غير محفوظ أصلاً', 'delete')
-    if (!writeSaved(saved.filter((t) => t.id !== tpl.id))) return
+    const saved = readSaved();
+    if (!saved.some((t) => t.id === tpl.id))
+      return showToast("هذا التصميم غير محفوظ أصلاً", "delete");
+    if (!writeSaved(saved.filter((t) => t.id !== tpl.id))) return;
 
-    const removed = tpl.name
-    templates = allTemplates()
-    loadTemplate('default')
-    showToast(`تم حذف التصميم «${removed}»`, 'delete')
-  })
+    const removed = tpl.name;
+    templates = allTemplates();
+    loadTemplate("default");
+    showToast(`تم حذف التصميم «${removed}»`, "delete");
+  });
 
   /* ---------- إضافة العناصر ---------- */
   // المنطقة التي تُضاف إليها العناصر الجديدة: الترويسة أو التذييل
-  const addZone = () => q('.pd-add-zone').value
+  const addZone = () => q(".pd-add-zone").value;
   // العنصر الجديد في التذييل يُوضع تحت آخر عنصر موجود حتى لا يتراكب عليه
   const startY = (zone) => {
-    if (zone !== 'footer') return 2
-    const ys = tpl.items.filter((item) => item.zone === 'footer').map((item) => item.y)
-    return ys.length ? Math.max(0, Math.min(tpl.footerH - 4, round(Math.max(...ys) + 5))) : 2
-  }
+    if (zone !== "footer") return 2;
+    const ys = tpl.items
+      .filter((item) => item.zone === "footer")
+      .map((item) => item.y);
+    return ys.length
+      ? Math.max(0, Math.min(tpl.footerH - 4, round(Math.max(...ys) + 5)))
+      : 2;
+  };
 
-  q('.pd-add-text').addEventListener('click', () => {
-    const zone = addZone()
-    const w = Math.min(80, contentWidth(tpl))
-    const item = textItem({ zone, x: round((contentWidth(tpl) - w) / 2), y: startY(zone), w, text: 'نص جديد', size: 12 })
-    tpl.items.push(item)
-    markDirty()
-    renderItems()
-    select(item.id)
-  })
+  q(".pd-add-text").addEventListener("click", () => {
+    const zone = addZone();
+    const w = Math.min(80, contentWidth(tpl));
+    const item = textItem({
+      zone,
+      x: round((contentWidth(tpl) - w) / 2),
+      y: startY(zone),
+      w,
+      text: "نص جديد",
+      size: 12,
+    });
+    tpl.items.push(item);
+    markDirty();
+    renderItems();
+    select(item.id);
+  });
 
-  q('.pd-add-line').addEventListener('click', () => {
-    const zone = addZone()
+  q(".pd-add-line").addEventListener("click", () => {
+    const zone = addZone();
     const item = {
       id: uid(),
       zone,
-      type: 'line',
+      type: "line",
       x: 0,
-      y: zone === 'footer' ? 1 : Math.max(0, tpl.headerH - 3),
+      y: zone === "footer" ? 1 : Math.max(0, tpl.headerH - 3),
       w: contentWidth(tpl),
       thick: 0.5,
-      color: '#000000',
-    }
-    tpl.items.push(item)
-    markDirty()
-    renderItems()
-    select(item.id)
-  })
+      color: "#000000",
+    };
+    tpl.items.push(item);
+    markDirty();
+    renderItems();
+    select(item.id);
+  });
 
-  let replacingId = null
-  q('.pd-add-image').addEventListener('click', () => {
-    replacingId = null
-    fileInput.value = ''
-    fileInput.click()
-  })
-  propsBox.addEventListener('click', (e) => {
-    if (e.target.closest('.pd-replace')) {
-      replacingId = selectedId
-      fileInput.value = ''
-      fileInput.click()
+  let replacingId = null;
+  q(".pd-add-image").addEventListener("click", () => {
+    replacingId = null;
+    fileInput.value = "";
+    fileInput.click();
+  });
+  propsBox.addEventListener("click", (e) => {
+    if (e.target.closest(".pd-replace")) {
+      replacingId = selectedId;
+      fileInput.value = "";
+      fileInput.click();
     }
-    if (e.target.closest('.pd-rm')) removeSelected()
-    if (e.target.closest('.pd-center-h')) {
-      const item = getItem(selectedId)
-      if (!item) return
-      item.x = round((contentWidth(tpl) - item.w) / 2)
-      markDirty()
-      renderItems()
-      renderProps()
+    if (e.target.closest(".pd-rm")) removeSelected();
+    if (e.target.closest(".pd-center-h")) {
+      const item = getItem(selectedId);
+      if (!item) return;
+      item.x = round((contentWidth(tpl) - item.w) / 2);
+      markDirty();
+      renderItems();
+      renderProps();
     }
-    if (e.target.closest('.pd-dup')) {
-      const item = getItem(selectedId)
-      if (!item) return
-      const copy = { ...clone(item), id: uid(), x: round(item.x + 5), y: round(item.y + 3) }
-      tpl.items.push(copy)
-      markDirty()
-      renderItems()
-      select(copy.id)
+    if (e.target.closest(".pd-dup")) {
+      const item = getItem(selectedId);
+      if (!item) return;
+      const copy = {
+        ...clone(item),
+        id: uid(),
+        x: round(item.x + 5),
+        y: round(item.y + 3),
+      };
+      tpl.items.push(copy);
+      markDirty();
+      renderItems();
+      select(copy.id);
     }
-  })
+  });
 
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files[0]
-    if (!file) return
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
     try {
-      const { src, ratio } = await readImage(file)
-      const existing = replacingId ? getItem(replacingId) : null
+      const { src, ratio } = await readImage(file);
+      const existing = replacingId ? getItem(replacingId) : null;
       if (existing) {
-        existing.src = src
-        existing.ratio = ratio
-        existing.h = round(existing.w / ratio)
-        select(existing.id)
+        existing.src = src;
+        existing.ratio = ratio;
+        existing.h = round(existing.w / ratio);
+        select(existing.id);
       } else {
-        const w = 28
-        const zone = addZone()
-        const item = { id: uid(), zone, type: 'image', x: 0, y: startY(zone), w, h: round(w / ratio), src, ratio, rotate: 0, opacity: 1 }
-        tpl.items.push(item)
-        select(item.id)
+        const w = 28;
+        const zone = addZone();
+        const item = {
+          id: uid(),
+          zone,
+          type: "image",
+          x: 0,
+          y: startY(zone),
+          w,
+          h: round(w / ratio),
+          src,
+          ratio,
+          rotate: 0,
+          opacity: 1,
+        };
+        tpl.items.push(item);
+        select(item.id);
       }
-      markDirty()
-      renderItems()
+      markDirty();
+      renderItems();
     } catch {
-      showToast('تعذّر قراءة الصورة', 'delete')
+      showToast("تعذّر قراءة الصورة", "delete");
     }
-  })
+  });
 
   /* ---------- العلامة المائية ---------- */
   function renderWatermark() {
-    const wm = tpl.watermark
-    inner.querySelectorAll('.pd-page').forEach((page) => {
-      page.querySelectorAll(':scope > .pd-wm').forEach((node) => node.remove())
-      if (!wm.on || (!wm.text.trim() && !wm.src)) return
+    const wm = tpl.watermark;
+    inner.querySelectorAll(".pd-page").forEach((page) => {
+      page.querySelectorAll(":scope > .pd-wm").forEach((node) => node.remove());
+      if (!wm.on || (!wm.text.trim() && !wm.src)) return;
 
-      const box = document.createElement('div')
-      box.className = 'pd-wm'
-      box.style.opacity = String(wm.opacity)
-      box.style.transform = `rotate(${wm.rotate}deg)`
+      const box = document.createElement("div");
+      box.className = "pd-wm";
+      box.style.opacity = String(wm.opacity);
+      box.style.transform = `rotate(${wm.rotate}deg)`;
 
       if (wm.src) {
-        const img = document.createElement('img')
-        img.src = wm.src
-        img.alt = ''
-        img.style.width = `${wm.w}mm`
-        box.append(img)
+        const img = document.createElement("img");
+        img.src = wm.src;
+        img.alt = "";
+        img.style.width = `${wm.w}mm`;
+        box.append(img);
       }
       if (wm.text.trim()) {
-        const text = document.createElement('div')
-        text.className = 'pd-wm-text'
-        text.textContent = fill(wm.text, ctx, { no: Number(page.dataset.no), total: Number(page.dataset.total) })
-        text.style.fontSize = `${wm.size}pt`
-        text.style.color = wm.color
-        text.style.fontWeight = wm.bold ? '700' : '400'
-        box.append(text)
+        const text = document.createElement("div");
+        text.className = "pd-wm-text";
+        text.textContent = fill(wm.text, ctx, {
+          no: Number(page.dataset.no),
+          total: Number(page.dataset.total),
+        });
+        text.style.fontSize = `${wm.size}pt`;
+        text.style.color = wm.color;
+        text.style.fontWeight = wm.bold ? "700" : "400";
+        box.append(text);
       }
-      page.append(box)
-    })
+      page.append(box);
+    });
   }
 
-  const wmFile = q('.pd-wm-file')
-  q('.pd-wm-image').addEventListener('click', () => {
-    wmFile.value = ''
-    wmFile.click()
-  })
-  wmFile.addEventListener('change', async () => {
-    const file = wmFile.files[0]
-    if (!file) return
+  const wmFile = q(".pd-wm-file");
+  q(".pd-wm-image").addEventListener("click", () => {
+    wmFile.value = "";
+    wmFile.click();
+  });
+  wmFile.addEventListener("change", async () => {
+    const file = wmFile.files[0];
+    if (!file) return;
     try {
-      const { src, ratio } = await readImage(file, 800)
-      Object.assign(tpl.watermark, { src, ratio, on: true })
-      syncControls()
-      markDirty()
-      renderWatermark()
+      const { src, ratio } = await readImage(file, 800);
+      Object.assign(tpl.watermark, { src, ratio, on: true });
+      syncControls();
+      markDirty();
+      renderWatermark();
     } catch {
-      showToast('تعذّر قراءة الصورة', 'delete')
+      showToast("تعذّر قراءة الصورة", "delete");
     }
-  })
-  q('.pd-wm-clear').addEventListener('click', () => {
-    tpl.watermark.src = ''
-    markDirty()
-    renderWatermark()
-  })
+  });
+  q(".pd-wm-clear").addEventListener("click", () => {
+    tpl.watermark.src = "";
+    markDirty();
+    renderWatermark();
+  });
 
   /* ---------- السحب: تحريك وتغيير العرض ---------- */
-  let drag = null
+  let drag = null;
 
   function onMove(e) {
-    if (!drag) return
-    const dx = (e.clientX - drag.sx) / drag.pxPerMm
-    const dy = (e.clientY - drag.sy) / drag.pxPerMm
-    const { item, nodes } = drag
-    const maxX = contentWidth(tpl) - 2
+    if (!drag) return;
+    const dx = (e.clientX - drag.sx) / drag.pxPerMm;
+    const dy = (e.clientY - drag.sy) / drag.pxPerMm;
+    const { item, nodes } = drag;
+    const maxX = contentWidth(tpl) - 2;
 
-    if (drag.mode === 'move') {
-      item.x = round(Math.min(maxX, Math.max(-item.w + 2, drag.x + dx)))
-      item.y = round(Math.max(0, drag.y + dy))
+    if (drag.mode === "move") {
+      item.x = round(Math.min(maxX, Math.max(-item.w + 2, drag.x + dx)));
+      item.y = round(Math.max(0, drag.y + dy));
       nodes.forEach((n) => {
-        n.style.left = `${item.x}mm`
-        n.style.top = `${item.y}mm`
-      })
+        n.style.left = `${item.x}mm`;
+        n.style.top = `${item.y}mm`;
+      });
     } else {
-      item.w = round(Math.max(MIN.w, drag.w + dx))
-      const ratioed = item.type === 'image' && item.ratio
-      if (ratioed) item.h = round(item.w / item.ratio)
+      item.w = round(Math.max(MIN.w, drag.w + dx));
+      const ratioed = item.type === "image" && item.ratio;
+      if (ratioed) item.h = round(item.w / item.ratio);
       nodes.forEach((n) => {
-        n.style.width = `${item.w}mm`
-        if (ratioed) n.style.height = `${item.h}mm`
-      })
+        n.style.width = `${item.w}mm`;
+        if (ratioed) n.style.height = `${item.h}mm`;
+      });
     }
   }
 
   function onUp() {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-    if (!drag) return
-    drag = null
-    markDirty()
-    renderItems()
-    renderProps()
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    if (!drag) return;
+    drag = null;
+    markDirty();
+    renderItems();
+    renderProps();
   }
 
-  stage.addEventListener('pointerdown', (e) => {
-    if (!editing()) return
-    const node = e.target.closest('.pd-item')
+  stage.addEventListener("pointerdown", (e) => {
+    if (!editing()) return;
+    const node = e.target.closest(".pd-item");
     if (!node) {
-      if (selectedId) select(null)
-      return
+      if (selectedId) select(null);
+      return;
     }
 
-    const item = getItem(node.dataset.id)
-    if (!item) return
-    if (selectedId !== item.id) select(item.id)
+    const item = getItem(node.dataset.id);
+    if (!item) return;
+    if (selectedId !== item.id) select(item.id);
 
-    const zone = node.parentElement
-    const pxPerMm = (zone.getBoundingClientRect().width / zone.offsetWidth) * MM
+    const zone = node.parentElement;
+    const pxPerMm =
+      (zone.getBoundingClientRect().width / zone.offsetWidth) * MM;
     drag = {
       item,
       nodes: [...inner.querySelectorAll(`.pd-item[data-id="${item.id}"]`)],
-      mode: e.target.closest('.pd-handle') ? 'resize' : 'move',
+      mode: e.target.closest(".pd-handle") ? "resize" : "move",
       sx: e.clientX,
       sy: e.clientY,
       x: item.x,
       y: item.y,
       w: item.w,
       pxPerMm,
-    }
-    e.preventDefault()
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-  })
+    };
+    e.preventDefault();
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  });
 
   /* ---------- لوحة المفاتيح ---------- */
   function onKey(e) {
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       // لا نغلق إذا كان المستخدم يكتب أو عنده تعديلات غير محفوظة
-      if (!dirty && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) close()
-      return
+      if (!dirty && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+        close();
+      return;
     }
-    if (!editing() || !selectedId) return
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return
+    if (!editing() || !selectedId) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
 
-    const item = getItem(selectedId)
-    const step = e.shiftKey ? 5 : 0.5
-    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+    const item = getItem(selectedId);
+    const step = e.shiftKey ? 5 : 0.5;
+    const moves = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
 
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault()
-      removeSelected()
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      removeSelected();
     } else if (moves[e.key] && item) {
-      e.preventDefault()
-      item.x = round(item.x + moves[e.key][0])
-      item.y = round(Math.max(0, item.y + moves[e.key][1]))
-      markDirty()
-      renderItems()
-      renderProps()
+      e.preventDefault();
+      item.x = round(item.x + moves[e.key][0]);
+      item.y = round(Math.max(0, item.y + moves[e.key][1]));
+      markDirty();
+      renderItems();
+      renderProps();
     }
   }
-  document.addEventListener('keydown', onKey)
+  document.addEventListener("keydown", onKey);
 
   /* ---------- معاينة / تحرير ---------- */
-  const modeButton = q('.pd-mode')
-  modeButton.addEventListener('click', () => {
-    const toPreview = editing()
-    overlay.classList.toggle('pd-edit', !toPreview)
-    modeButton.textContent = toPreview ? 'العودة للتحرير' : 'معاينة'
-    if (toPreview) select(null)
-  })
+  const modeButton = q(".pd-mode");
+  modeButton.addEventListener("click", () => {
+    const toPreview = editing();
+    overlay.classList.toggle("pd-edit", !toPreview);
+    modeButton.textContent = toPreview ? "العودة للتحرير" : "معاينة";
+    if (toPreview) select(null);
+  });
 
   /* ---------- الطباعة ---------- */
   async function doPrint() {
     // الصفحات فقط (بدون إطار الورقة في المعاينة)، وبدون عناصر التحرير
-    const copy = inner.cloneNode(false)
-    inner.querySelectorAll('.pd-page').forEach((page) => {
-      const node = page.cloneNode(true)
-      node.querySelectorAll('.pd-ghost, .pd-handle').forEach((n) => n.remove())
-      node.querySelectorAll('.pd-selected').forEach((n) => n.classList.remove('pd-selected'))
-      copy.append(node)
-    })
+    const [pw, ph] = pageSize(tpl);
+    const copy = inner.cloneNode(false);
+    inner.querySelectorAll(".pd-page").forEach((page) => {
+      const node = page.cloneNode(true);
+      node.querySelectorAll(".pd-ghost, .pd-handle").forEach((n) => n.remove());
+      node
+        .querySelectorAll(".pd-selected")
+        .forEach((n) => n.classList.remove("pd-selected"));
 
-    const [pw, ph] = pageSize(tpl)
+      // الهامش نصنعه بأنفسنا (وليس بـ @page) حتى يختفي عنوان المتصفح وتاريخ الطباعة والرابط
+      const paper = document.createElement("div");
+      paper.className = "pd-printpaper";
+      paper.style.cssText = `width:${pw}mm;height:${ph - 0.3}mm;padding:${tpl.margin}mm`;
+      paper.append(node);
+      paper.insertAdjacentHTML("beforeend", BRAND_HTML);
+      copy.append(paper);
+    });
+
     const html = `<!doctype html>
-<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(source.title)}</title>
+<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>DOCS FLOW</title>
 <style>${sheetCss}
-@page { size: ${pw}mm ${ph}mm; margin: ${tpl.margin}mm; }
+@page { size: ${pw}mm ${ph}mm; margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; }
-</style></head><body>${copy.outerHTML}</body></html>`
+</style></head><body>${copy.outerHTML}</body></html>`;
 
-    const frame = document.createElement('iframe')
-    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0'
-    document.body.appendChild(frame)
+    const frame = document.createElement("iframe");
+    frame.style.cssText =
+      "position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0";
+    document.body.appendChild(frame);
 
-    const doc = frame.contentDocument
-    doc.open()
-    doc.write(html)
-    doc.close()
+    const doc = frame.contentDocument;
+    doc.open();
+    doc.write(html);
+    doc.close();
 
     await new Promise((resolve) => {
-      if (doc.readyState === 'complete') resolve()
-      else frame.addEventListener('load', resolve, { once: true })
-    })
-    await Promise.all([...doc.images].map((img) => img.decode?.().catch(() => { })))
+      if (doc.readyState === "complete") resolve();
+      else frame.addEventListener("load", resolve, { once: true });
+    });
+    await Promise.all(
+      [...doc.images].map((img) => img.decode?.().catch(() => {})),
+    );
 
-    frame.contentWindow.focus()
-    frame.contentWindow.print()
-    setTimeout(() => frame.remove(), 1500)
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+    setTimeout(() => frame.remove(), 1500);
   }
-  q('.pd-print').addEventListener('click', doPrint)
+  q(".pd-print").addEventListener("click", doPrint);
 
   /* ---------- الإغلاق ---------- */
-  const resizeObserver = new ResizeObserver(() => updateScaleBox())
-  resizeObserver.observe(sheet)
-  resizeObserver.observe(stage)
+  const resizeObserver = new ResizeObserver(() => updateScaleBox());
+  resizeObserver.observe(sheet);
+  resizeObserver.observe(stage);
 
   function close() {
-    document.removeEventListener('keydown', onKey)
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-    clearTimeout(deleteTimer)
-    resizeObserver.disconnect()
-    overlay?.remove()
-    overlay = null
+    document.removeEventListener("keydown", onKey);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    clearTimeout(deleteTimer);
+    resizeObserver.disconnect();
+    overlay?.remove();
+    overlay = null;
   }
   // تعديلات غير محفوظة: الضغطة الأولى تحذّر والثانية تغلق
-  const closeButton = q('.pd-close')
-  let closeArmed = false
-  closeButton.addEventListener('click', () => {
+  const closeButton = q(".pd-close");
+  let closeArmed = false;
+  closeButton.addEventListener("click", () => {
     if (dirty && !closeArmed) {
-      closeArmed = true
-      closeButton.textContent = 'لم تُحفظ التعديلات — اضغط للإغلاق'
+      closeArmed = true;
+      closeButton.textContent = "لم تُحفظ التعديلات — اضغط للإغلاق";
       setTimeout(() => {
-        closeArmed = false
-        closeButton.textContent = 'إغلاق'
-      }, 3000)
-      return
+        closeArmed = false;
+        closeButton.textContent = "إغلاق";
+      }, 3000);
+      return;
     }
-    close()
-  })
+    close();
+  });
 
   /* ---------- البداية: آخر تصميم استُعمل ---------- */
-  let last = 'default'
+  let last = "default";
   try {
-    last = localStorage.getItem(LAST_KEY) ?? 'default'
+    last = localStorage.getItem(LAST_KEY) ?? "default";
   } catch {
     /* لا يهم */
   }
-  renderColumnsPanel()
-  loadTemplate(templates.some((t) => t.id === last) ? last : 'default')
+  renderColumnsPanel();
+  loadTemplate(templates.some((t) => t.id === last) ? last : "default");
 }
 
 /* ================== زر الطباعة في الصفحات ================== */
 // يضيف زر «طباعة» لكل صفحة فيها جدول (عدا نماذج المستندات)،
 // وإذا كانت الصفحة فيها زر طباعة قديم (window.print) يحوّله إلى المصمم
 export function attachPrintButtons(pages) {
-  const list = Array.isArray(pages) ? pages : Object.values(pages)
+  const list = Array.isArray(pages) ? pages : Object.values(pages);
 
   for (const page of list) {
-    const el = page?.el
-    if (!el || el.querySelector('.voucher-form') || !el.querySelector('table')) continue
+    const el = page?.el;
+    if (!el || el.querySelector(".voucher-form") || !el.querySelector("table"))
+      continue;
 
-    const open = () => openPrintDesigner({ el })
+    const open = () => openPrintDesigner({ el });
 
-    const old = el.querySelector('.btn-print')
+    const old = el.querySelector(".btn-print");
     if (old) {
       old.addEventListener(
-        'click',
+        "click",
         (e) => {
-          e.stopImmediatePropagation()
-          open()
+          e.stopImmediatePropagation();
+          open();
         },
-        true
-      )
-      continue
+        true,
+      );
+      continue;
     }
 
-    if (el.querySelector('.pd-print-btn')) continue
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'btn btn-light pd-print-btn no-print'
-    button.textContent = 'طباعة'
-    button.addEventListener('click', open)
+    if (el.querySelector(".pd-print-btn")) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-light pd-print-btn no-print";
+    button.textContent = "طباعة";
+    button.addEventListener("click", open);
 
-    const exportButton = el.querySelector('button[class*="export"]')
-    if (exportButton) exportButton.after(button)
-    else el.querySelector('.page-title')?.after(button)
+    const exportButton = el.querySelector('button[class*="export"]');
+    if (exportButton) exportButton.after(button);
+    else el.querySelector(".page-title")?.after(button);
   }
 }
