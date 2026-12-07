@@ -2,6 +2,7 @@
 import { state, DEPARTMENTS } from "../../core/state.js";
 import { loadRows, loadVisible } from "../../core/storage.js";
 import { $, compareNumbers } from "../../core/utils.js";
+import { showToast } from "../../core/toast.js";
 import { formatDate } from "../../core/dates.js";
 import { createDateField } from "../../core/datePicker.js";
 import { createAccountPicker } from "../../core/accountPicker.js";
@@ -209,10 +210,9 @@ let lastView = null; // { blocks, from, to, allMode } آخر كشف معروض (
 
 /* ================== أدوات ================== */
 function showError(text) {
-  const box = $(".form-error", el);
-  box.textContent = text;
-  clearTimeout(errorTimer);
-  if (text) errorTimer = setTimeout(() => (box.textContent = ""), 6000);
+  // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
+  $(".form-error", el).textContent = "";
+  if (text) showToast(text, "warn");
 }
 
 function cell(text, className) {
@@ -507,7 +507,9 @@ function exportLedger() {
         : `سجل الأستاذ العام - ${blocks[0].name}`,
     sheetName: "سجل الأستاذ العام",
     title: `سجل الأستاذ العام / ${DEPARTMENTS[state.dept]}`,
-    notes: allMode ? [`كشف جميع الحسابات — عدد الحسابات: ${blocks.length}`] : [],
+    notes: allMode
+      ? [`كشف جميع الحسابات — عدد الحسابات: ${blocks.length}`]
+      : [],
     widths: [16, 16, 14, 14, 22, 60],
     tables,
   });

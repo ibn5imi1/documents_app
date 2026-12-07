@@ -1,7 +1,7 @@
 // payment.js - صفحة مستند صرف
 import { state, DEPARTMENTS, CURRENCIES } from "../../core/state.js";
-import { fillCurrencySelect } from '../../core/lists.js'
-import { signersHTML, createSigners } from '../../core/signers.js'
+import { fillCurrencySelect } from "../../core/lists.js";
+import { signersHTML, createSigners } from "../../core/signers.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
 import { todayISO } from "../../core/dates.js";
@@ -110,12 +110,13 @@ const chequeDate = createDateField();
 $(".host-date", el).appendChild(docDate.el);
 $(".host-cheque-date", el).appendChild(chequeDate.el);
 
-
 // قائمة العملات: تُؤخذ من «إضافات ← عملة جديدة»
-const currencySelect = $('.f-currency', el)
-const signers = createSigners(el)
-fillCurrencySelect(currencySelect)
-window.addEventListener('settings-changed', () => fillCurrencySelect(currencySelect))
+const currencySelect = $(".f-currency", el);
+const signers = createSigners(el);
+fillCurrencySelect(currencySelect);
+window.addEventListener("settings-changed", () =>
+  fillCurrencySelect(currencySelect),
+);
 
 /* ================== رقم المستند ================== */
 const numberInput = $(".f-number", el);
@@ -251,15 +252,9 @@ $(".btn-add-line", el).addEventListener("click", () => {
 
 /* ================== رسائل الأخطاء ================== */
 function message(type, text) {
-  const error = $(".form-error", el);
-  error.textContent = type === "error" ? text : "";
-
-  clearTimeout(messageTimer);
-  if (text) {
-    messageTimer = setTimeout(() => {
-      error.textContent = "";
-    }, 6000);
-  }
+  // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
+  $(".form-error", el).textContent = "";
+  if (type === "error" && text) showToast(text, "warn");
 }
 
 /* ================== وضع التعديل ================== */
@@ -289,9 +284,9 @@ function resetForm() {
   setNumber(numbering.next(state.dept)); // الرقم المقترح، ويمكن تعديله
   docDate.setValue(todayISO());
   chequeDate.setValue("");
-  fillCurrencySelect(currencySelect, '');
+  fillCurrencySelect(currencySelect, "");
   $(".f-cancelled", el).checked = false;
-  signers.clear()
+  signers.clear();
 
   tbody.replaceChildren();
   addLine();
@@ -314,7 +309,7 @@ function loadForEdit(doc) {
   $(".f-beneficiary", el).value = doc.beneficiary ?? "";
   $(".f-cheque-number", el).value = doc.chequeNumber ?? "";
   chequeDate.setValue(doc.chequeDate ?? "");
-  fillCurrencySelect(currencySelect, doc.currency ?? '');
+  fillCurrencySelect(currencySelect, doc.currency ?? "");
   $(".f-journal", el).value = doc.journalNumber ?? "";
   signers.set(doc.signers);
   $(".f-statement", el).value = doc.statement ?? "";

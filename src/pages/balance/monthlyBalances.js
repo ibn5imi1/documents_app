@@ -270,8 +270,7 @@ function show() {
   if (!/^\d{4}$/.test(year) || !month) {
     lastView = null;
     results.classList.add("hidden");
-    $(".start-hint", el).textContent =
-      "اكتب السنة المالية (4 أرقام) واختر الشهر ليظهر الميزان";
+    $(".start-hint", el).textContent = "";
     drawRows([], buildRow);
     return;
   }
@@ -323,12 +322,21 @@ function show() {
 yearInput.addEventListener("input", () => {
   yearInput.value = yearInput.value.replace(/\D/g, "");
   show();
+  // السنة اكتملت (4 أرقام) والشهر لم يُختر
+  if (/^\d{4}$/.test(yearInput.value) && !monthSelect.value)
+    showToast("اختر الشهر ليظهر الميزان", "warn");
 });
-monthSelect.addEventListener("change", show);
+monthSelect.addEventListener("change", () => {
+  show();
+  if (monthSelect.value && !/^\d{4}$/.test(yearInput.value.trim()))
+    showToast("اكتب السنة المالية (4 أرقام) ليظهر الميزان", "warn");
+});
 
 // تصدير الميزان المعروض إلى Excel
 $(".tb-export", el).addEventListener("click", () => {
-  if (!lastView?.rows.length)
+  if (!lastView)
+    return showToast("اكتب السنة المالية واختر الشهر أولاً", "warn");
+  if (!lastView.rows.length)
     return showToast("لا توجد بيانات للتصدير", "delete");
 
   const year = yearInput.value.trim();

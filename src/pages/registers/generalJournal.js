@@ -2,6 +2,7 @@
 import { state, DEPARTMENTS } from "../../core/state.js";
 import { loadRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
+import { showToast } from "../../core/toast.js";
 import { formatDate } from "../../core/dates.js";
 import { createDateField } from "../../core/datePicker.js";
 import { createLoader, createRowRenderer } from "../../core/loader.js";
@@ -185,10 +186,9 @@ let lastPeriod = ""; // نص الفترة في آخر عرض (للتصدير)
 
 /* ================== أدوات ================== */
 function showError(text) {
-  const box = $(".form-error", el);
-  box.textContent = text;
-  clearTimeout(errorTimer);
-  if (text) errorTimer = setTimeout(() => (box.textContent = ""), 6000);
+  // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
+  $(".form-error", el).textContent = "";
+  if (text) showToast(text, "warn");
 }
 
 function showEmpty(text) {

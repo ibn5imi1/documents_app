@@ -37,6 +37,10 @@
   background: #c0392b;
 }
 
+.toast-warn {
+  background: #d68910;
+}
+
 .toast.leaving {
   opacity: 0;
   transform: translateY(10px);

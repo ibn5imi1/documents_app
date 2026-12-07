@@ -1,7 +1,12 @@
 // journal.js - صفحة مستند قيد يومية
-import { state, DEPARTMENTS, ENTRY_TYPES, OPENING_TYPE } from '../../core/state.js'
-import { fillCurrencySelect, fillTypeSelect } from '../../core/lists.js'
-import { signersHTML, createSigners } from '../../core/signers.js'
+import {
+  state,
+  DEPARTMENTS,
+  ENTRY_TYPES,
+  OPENING_TYPE,
+} from "../../core/state.js";
+import { fillCurrencySelect, fillTypeSelect } from "../../core/lists.js";
+import { signersHTML, createSigners } from "../../core/signers.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin, compareNumbers } from "../../core/utils.js";
 import { todayISO } from "../../core/dates.js";
@@ -15,7 +20,7 @@ const ACCOUNTS_STORE = "accounts"; // الدليل المحاسبي (مشترك 
 const COSTCENTERS_STORE = "costcenters"; // مراكز التكلفة (لكل قسم + "الكل")
 
 // الأنواع والقيد الافتتاحي معرَّفة في state.js (والأنواع تُضاف من «إضافات ← نوع قيد جديد»)
-export { ENTRY_TYPES, OPENING_TYPE }
+export { ENTRY_TYPES, OPENING_TYPE };
 
 // ترقيم المستندات: يقترح الرقم التالي ويمكن تغييره، والمحذوف لا يُقترح مجدداً
 export const numbering = createNumbering({
@@ -121,28 +126,28 @@ $(".host-date", el).appendChild(docDate.el);
 $(".host-bond-date", el).appendChild(bondDate.el);
 
 // قائمتا النوع والعملة: تُؤخذان من «إضافات»
-const typeSelect = $('.f-type', el)
-const currencySelect = $('.f-currency', el)
-const signers = createSigners(el)
-fillTypeSelect(typeSelect)
-fillCurrencySelect(currencySelect)
-window.addEventListener('settings-changed', () => {
-  fillTypeSelect(typeSelect)
-  fillCurrencySelect(currencySelect)
-})
+const typeSelect = $(".f-type", el);
+const currencySelect = $(".f-currency", el);
+const signers = createSigners(el);
+fillTypeSelect(typeSelect);
+fillCurrencySelect(currencySelect);
+window.addEventListener("settings-changed", () => {
+  fillTypeSelect(typeSelect);
+  fillCurrencySelect(currencySelect);
+});
 
 /* ================== رقم المستند ================== */
 const numberInput = $(".f-number", el);
 
 // المستند رقم 1 هو القيد الافتتاحي: نوعه «قيد افتتاحي» (بأي تاريخ)
 function applyOpeningRule() {
-  const isOpening = parseInt(numberInput.value, 10) === 1
+  const isOpening = parseInt(numberInput.value, 10) === 1;
 
-  if (isOpening) typeSelect.value = OPENING_TYPE
+  if (isOpening) typeSelect.value = OPENING_TYPE;
 
-  typeSelect.disabled = isOpening // النوع مقفل ما دام الرقم 1
-  $('.opening-badge', el).classList.toggle('hidden', !isOpening)
-  $('.opening-note', el).classList.toggle('hidden', !isOpening)
+  typeSelect.disabled = isOpening; // النوع مقفل ما دام الرقم 1
+  $(".opening-badge", el).classList.toggle("hidden", !isOpening);
+  $(".opening-note", el).classList.toggle("hidden", !isOpening);
 }
 
 // أرقام فقط (الأرقام العربية تتحول إلى لاتينية)
@@ -299,15 +304,9 @@ $(".btn-add-line", el).addEventListener("click", () => {
 
 /* ================== رسائل الأخطاء ================== */
 function message(type, text) {
-  const error = $(".form-error", el);
-  error.textContent = type === "error" ? text : "";
-
-  clearTimeout(messageTimer);
-  if (text) {
-    messageTimer = setTimeout(() => {
-      error.textContent = "";
-    }, 6000);
-  }
+  // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
+  $(".form-error", el).textContent = "";
+  if (type === "error" && text) showToast(text, "warn");
 }
 
 /* ================== وضع التعديل ================== */
@@ -326,20 +325,16 @@ function resetForm() {
   numberTouched = false;
   setEditMode(null);
 
-  for (const cls of [
-    ".f-bond-number",
-    ".f-journal",
-    ".f-statement",
-  ]) {
+  for (const cls of [".f-bond-number", ".f-journal", ".f-statement"]) {
     $(cls, el).value = "";
   }
   numberInput.value = numbering.next(state.dept); // الرقم المقترح، ويمكن تعديله
-  fillTypeSelect(typeSelect, ENTRY_TYPES[0])
+  fillTypeSelect(typeSelect, ENTRY_TYPES[0]);
   docDate.setValue(todayISO());
   bondDate.setValue("");
-  fillCurrencySelect(currencySelect, '')
+  fillCurrencySelect(currencySelect, "");
   $(".f-cancelled", el).checked = false;
-  signers.clear()
+  signers.clear();
   applyOpeningRule(); // أول مستند (رقم 1) يصبح قيداً افتتاحياً بتاريخ 1/1
 
   tbody.replaceChildren();
@@ -359,12 +354,12 @@ function loadForEdit(doc) {
   formDept = state.dept;
   setEditMode(doc);
 
-  fillTypeSelect(typeSelect, doc.type ?? ENTRY_TYPES[0])
+  fillTypeSelect(typeSelect, doc.type ?? ENTRY_TYPES[0]);
   numberInput.value = doc.number;
   docDate.setValue(doc.date);
   $(".f-bond-number", el).value = doc.bondNumber ?? "";
   bondDate.setValue(doc.bondDate ?? "");
-  fillCurrencySelect(currencySelect, doc.currency ?? '')
+  fillCurrencySelect(currencySelect, doc.currency ?? "");
   $(".f-journal", el).value = doc.journalNumber ?? "";
   signers.set(doc.signers);
   $(".f-statement", el).value = doc.statement ?? "";
@@ -423,7 +418,7 @@ function save() {
 
   // المستند رقم 1 هو القيد الافتتاحي: نوعه «قيد افتتاحي» (والتاريخ حر)
   if (n === 1 && type !== OPENING_TYPE) {
-    return message('error', 'المستند رقم 1 يجب أن يكون من نوع «قيد افتتاحي»')
+    return message("error", "المستند رقم 1 يجب أن يكون من نوع «قيد افتتاحي»");
   }
 
   // المستند الجديد يُحفظ في القسم المختار حالياً (وإذا كان "الكل" يظهر في كل الأقسام)

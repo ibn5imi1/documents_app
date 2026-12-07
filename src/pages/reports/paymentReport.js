@@ -111,10 +111,9 @@ let lastPeriod = ""; // نص الفترة في آخر كشف (للتصدير)
 
 /* ================== أدوات ================== */
 function showError(text) {
-  const box = $(".form-error", el);
-  box.textContent = text;
-  clearTimeout(errorTimer);
-  if (text) errorTimer = setTimeout(() => (box.textContent = ""), 6000);
+  // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
+  $(".form-error", el).textContent = "";
+  if (text) showToast(text, "warn");
 }
 
 function showEmpty(text) {

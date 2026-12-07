@@ -48,7 +48,7 @@ el.innerHTML = `
       <table class="tb-table">
         <colgroup>
           <col style="width: 50px" />
-          <col style="width: 200px" />
+          <col style="width: 100px" />
           <col style="width: 440px" />
           <col span="8" style="width: 120px" />
         </colgroup>
@@ -264,7 +264,7 @@ function show() {
   if (!year) {
     lastView = null;
     results.classList.add("hidden");
-    $(".start-hint", el).textContent = "اختر السنة المالية ليظهر الميزان";
+    $(".start-hint", el).textContent = "";
     drawRows([], buildRow);
     return;
   }
@@ -307,7 +307,8 @@ yearSelect.addEventListener("change", show);
 
 // تصدير الميزان المعروض إلى Excel
 $(".tb-export", el).addEventListener("click", () => {
-  if (!lastView?.rows.length)
+  if (!lastView) return showToast("اختر السنة المالية أولاً", "warn");
+  if (!lastView.rows.length)
     return showToast("لا توجد بيانات للتصدير", "delete");
 
   exportTrialBalance({
