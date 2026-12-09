@@ -61,6 +61,10 @@ el.innerHTML = `
     <div class="field"><span>تاريخ المستند <em class="req">*</em></span>
       <div class="host-date"></div></div>
 
+    <label class="check span-4 auto-close hidden">
+      <input class="f-auto-close" type="checkbox" /> غلق تلقائي
+    </label>
+
     <label class="field"><span>رقم السند</span>
       <input class="f-bond-number" type="text" autocomplete="off" /></label>
     <div class="field"><span>تاريخ السند</span>
@@ -127,6 +131,7 @@ $(".host-bond-date", el).appendChild(bondDate.el);
 
 // قائمتا النوع والعملة: تُؤخذان من «إضافات»
 const typeSelect = $(".f-type", el);
+const autoClose = $(".f-auto-close", el);
 const currencySelect = $(".f-currency", el);
 const signers = createSigners(el);
 fillTypeSelect(typeSelect);
@@ -146,9 +151,137 @@ function applyOpeningRule() {
   if (isOpening) typeSelect.value = OPENING_TYPE;
 
   typeSelect.disabled = isOpening; // النوع مقفل ما دام الرقم 1
+  syncAutoClose();
   $(".opening-badge", el).classList.toggle("hidden", !isOpening);
   $(".opening-note", el).classList.toggle("hidden", !isOpening);
 }
+
+/* ================== الغلق التلقائي (قيد غلق المصروفات) ================== */
+// أنواع قيود الغلق التي تدعم الغلق التلقائي: الحسابات التي تُجلب (بأول رقم) واسم ما يُغلق
+const CLOSE_RULES = {
+  "قيد غلق المصروفات": {
+    prefix: /^[34]/,
+    side: "credit",
+    label: "مصروفات (حسابات تبدأ بـ 3 أو 4)",
+  },
+  "قيد غلق إيرادات": {
+    prefix: /^4/,
+    side: "debit",
+    label: "إيرادات (حسابات تبدأ بـ 4)",
+  },
+};
+const PAYMENT_STORE = "payment-vouchers"; // مستندات الصرف (نفس مفتاح payment.js)
+const EXPENSE_COUNTER_ACCOUNT = "2691"; // الحساب المقابل (مدين)
+const SKIPPED_TYPES = [
+  "قيد افتتاحي",
+  "قيد ختامي",
+  "قيد غلق المصروفات",
+  "قيد غلق إيرادات",
+  "قيد غلق النشاط التجاري",
+];
+
+// قفل الجدول بالكامل أثناء الغلق التلقائي (لا إضافة ولا حذف ولا تعديل)
+function setTableLocked(locked) {
+  const wrap = $(".lines-wrap", el);
+  wrap.style.pointerEvents = locked ? "none" : "";
+  wrap.style.opacity = locked ? "0.9" : "";
+  wrap
+    .querySelectorAll("input, select, button")
+    .forEach((node) => (node.disabled = locked));
+  $(".btn-add-line", el).disabled = locked;
+  if (!locked) tbody.querySelectorAll("tr").forEach(syncLock); // يعود قفل المدين/الدائن المعتاد
+}
+
+// الخيار يظهر فقط مع نوع «قيد غلق المصروفات»
+function syncAutoClose() {
+  const show = Boolean(CLOSE_RULES[typeSelect.value]);
+  $(".auto-close", el).classList.toggle("hidden", !show);
+  if (!show && autoClose.checked) {
+    autoClose.checked = false;
+    setTableLocked(false);
+  }
+}
+
+// مجموع صافي كل حساب مطابق لقاعدة النوع من 1/1 إلى 12/31 لسنة تاريخ المستند
+function collectClosing(year, rule) {
+  const sums = new Map(); // رقم الحساب -> { name, net } (net = مدين - دائن بالألف)
+  const add = (doc) => {
+    if (doc.cancelled || String(doc.date ?? "").slice(0, 4) !== year) return;
+    if (SKIPPED_TYPES.includes(doc.type)) return;
+    for (const line of doc.lines ?? []) {
+      const number = String(line.accountNumber ?? "").trim();
+      if (!rule.prefix.test(number)) continue;
+      const row = sums.get(number) ?? { name: line.accountName ?? "", net: 0 };
+      row.net +=
+        Math.round((Number(line.debit) || 0) * 1000) -
+        Math.round((Number(line.credit) || 0) * 1000);
+      sums.set(number, row);
+    }
+  };
+  loadVisible(PAYMENT_STORE, state.dept).forEach(add);
+  loadVisible(STORE_KEY, state.dept).forEach(add);
+  return [...sums.entries()]
+    .filter(([, row]) => row.net !== 0)
+    .sort((a, b) => compareNumbers(a[0], b[0]));
+}
+
+function setLine(tr, number, debit, credit) {
+  $(".in-acc", tr).value = number;
+  $(".in-debit", tr).value = debit ? String(debit / 1000) : "";
+  $(".in-credit", tr).value = credit ? String(credit / 1000) : "";
+  updateName(tr);
+  syncLock(tr);
+}
+
+function applyAutoClose() {
+  const date = docDate.getValue();
+  if (!date) {
+    autoClose.checked = false;
+    return showToast("اختر تاريخ المستند أولاً ليُحسب غلق تلك السنة", "warn");
+  }
+  const year = String(date).slice(0, 4);
+  const rule = CLOSE_RULES[typeSelect.value];
+  const rows = collectClosing(year, rule);
+  if (!rows.length) {
+    autoClose.checked = false;
+    return showToast(`لا توجد ${rule.label} في سنة ${year}`, "warn");
+  }
+
+  tbody.replaceChildren();
+  let debitTotal = 0;
+  let creditTotal = 0;
+  for (const [number, row] of rows) {
+    // كل حساب يوضع كاملاً في جهة النوع: إيرادات بالمدين، مصروفات بالدائن
+    const amount = Math.abs(row.net);
+    const toDebit = rule.side === "debit";
+    if (toDebit) debitTotal += amount;
+    else creditTotal += amount;
+    setLine(addLine(), number, toDebit ? amount : 0, toDebit ? 0 : amount);
+  }
+
+  // السطر الأخير: الدليل 2691 في الجهة المقابلة بمجموع المبالغ ليتوازن المستند
+  const diff = creditTotal - debitTotal;
+  setLine(
+    addLine(),
+    EXPENSE_COUNTER_ACCOUNT,
+    diff > 0 ? diff : 0,
+    diff < 0 ? -diff : 0,
+  );
+  updateTotals();
+  setTableLocked(true);
+  showToast(`تم جلب بيانات سنة ${year}: ${rows.length} حساب`, "success");
+}
+
+autoClose.addEventListener("change", () => {
+  if (autoClose.checked) return applyAutoClose();
+  // إلغاء الخيار: يُفتح الجدول ويعود إلى سطرين فارغين
+  setTableLocked(false);
+  tbody.replaceChildren();
+  addLine();
+  addLine();
+  updateTotals();
+});
+typeSelect.addEventListener("change", syncAutoClose);
 
 // أرقام فقط (الأرقام العربية تتحول إلى لاتينية)
 numberInput.addEventListener("input", () => {
@@ -320,6 +453,8 @@ function setEditMode(doc) {
 
 /* ================== مستند جديد ================== */
 function resetForm() {
+  autoClose.checked = false;
+  setTableLocked(false);
   editingId = null;
   editingScope = null;
   numberTouched = false;
@@ -346,6 +481,8 @@ function resetForm() {
 
 // يُستدعى من صفحة الكشف: يملأ الحقول بمستند محفوظ
 function loadForEdit(doc) {
+  autoClose.checked = false;
+  setTableLocked(false);
   refreshAccounts();
   refreshCostCenters();
   resetForm();
