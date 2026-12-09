@@ -122,6 +122,42 @@ function makeBlock(account, entry) {
   };
 }
 
+// حساب أب له أبناء: يُعرض حساب واحد فقط، وأرصدته = مجموع أرصدة كل الحسابات التابعة
+// (الرصيد المدين يُجمع في المدين، والدائن في الدائن)
+function mergeBlocks(blocks, root) {
+  // صف لكل حساب (تابع أو الأب نفسه): رصيده النهائي في جهته، والرقم والاسم في التفاصيل
+  const rows = [];
+  let opening = 0;
+  let movement = 0;
+  for (const block of blocks) {
+    opening += block.opening;
+    movement += block.movement;
+    if (!block.final) continue;
+    rows.push({
+      id: rows.length,
+      debit: block.final > 0 ? block.final : 0,
+      credit: block.final < 0 ? -block.final : 0,
+      number: "",
+      date: "",
+      type: "",
+      details: `${block.number} - ${block.name}`,
+    });
+  }
+  const totalDebit = rows.reduce((sum, row) => sum + row.debit, 0);
+  const totalCredit = rows.reduce((sum, row) => sum + row.credit, 0);
+  return {
+    number: root.number,
+    name: root.name,
+    opening,
+    rows,
+    totalDebit,
+    totalCredit,
+    movement,
+    final: totalDebit - totalCredit,
+    childCount: blocks.length,
+  };
+}
+
 /* ================== بناء الصفحة ================== */
 const el = document.createElement("section");
 el.id = "page-general-ledger";
@@ -228,7 +264,7 @@ function buildRow(row) {
     cell(row.debit ? fmtMilli(row.debit) : "", "c-debit"),
     cell(row.credit ? fmtMilli(row.credit) : "", "c-credit"),
     cell(row.number, "c-docno"),
-    cell(formatDate(row.date), "c-date"),
+    cell(row.date ? formatDate(row.date) : "", "c-date"),
     cell(row.type, "c-type"),
     cell(row.details, "c-details"),
   );
@@ -272,20 +308,35 @@ function buildFooter(tfoot, block, from, to) {
       cls: "row-movement",
       label: `رصيد الحركة السنوية من ${formatDate(from)} لغاية ${formatDate(to)}`,
       signed: block.movement,
+      key: "movement",
     },
-    { cls: "row-opening", label: "الرصيد الافتتاحي", signed: block.opening },
-    { cls: "row-final", label: "الرصيد النهائي", signed: block.final },
+    {
+      cls: "row-opening",
+      label: "الرصيد الافتتاحي",
+      signed: block.opening,
+      key: "opening",
+    },
+    {
+      cls: "row-final",
+      label: "الرصيد النهائي",
+      signed: block.final,
+      key: "final",
+    },
   ];
 
   for (const item of balances) {
     const tr = document.createElement("tr");
     tr.className = `row-balance ${item.cls}`;
-    const isCredit = item.signed < 0;
-    const value = amountOnly(item.signed);
+    const sp = block.split?.[item.key];
+    const dVal = sp ? sp.d : Math.max(item.signed, 0);
+    const cVal = sp ? sp.c : Math.max(-item.signed, 0);
+    // بدون تجميع: الصفر تحت المدين. مع التجميع: كل جهة بقيمتها
+    const showD = sp ? dVal || !cVal : item.signed >= 0;
+    const showC = sp ? cVal || !dVal : item.signed < 0;
 
     tr.append(
-      makeCell(isCredit ? "" : value, "c-debit balance-value"),
-      makeCell(isCredit ? value : "", "c-credit balance-value"),
+      makeCell(showD ? fmtMilli(dVal) : "", "c-debit balance-value"),
+      makeCell(showC ? fmtMilli(cVal) : "", "c-credit balance-value"),
       makeCell(item.label, "t-label balance-label", 4),
     );
     tfoot.append(tr);
@@ -305,7 +356,9 @@ async function appendBlock(block, from, to, id, heavy) {
   $(".i-opening", section).textContent = balanceText(block.opening);
   $(".i-period", section).textContent =
     `من ${formatDate(from)} إلى ${formatDate(to)}`;
-  $(".count", section).textContent = `عدد الحركات: ${block.rows.length}`;
+  $(".count", section).textContent = block.childCount
+    ? `الأرصدة النهائية لـ ${block.rows.length} حساب (الحساب وما يتبعه)`
+    : `عدد الحركات: ${block.rows.length}`;
   $(".empty", section).classList.toggle("hidden", block.rows.length > 0);
 
   // المجموع والأرصدة أسفل الجدول
@@ -428,16 +481,20 @@ function search() {
 
   const title = $(".all-title", el);
   const withChildren = !allMode && blocks.length > 1;
-  title.classList.toggle("hidden", !allMode && !withChildren);
+  if (withChildren) blocks = [mergeBlocks(blocks, account)];
+  title.classList.toggle("hidden", !allMode);
   if (allMode) {
     title.textContent = blocks.length
       ? `كشف جميع الحسابات — عدد الحسابات: ${blocks.length}`
       : "لا توجد حسابات عليها حركات في الفترة المحددة";
-  } else if (withChildren) {
-    title.textContent = `الحساب ${account.number} مع الحسابات التابعة له — عدد الحسابات: ${blocks.length}`;
   }
 
-  lastView = { blocks, from, to, allMode };
+  lastView = {
+    blocks,
+    from,
+    to,
+    allMode,
+  };
   renderBlocks(blocks, from, to);
 }
 
@@ -465,17 +522,31 @@ function exportLedger() {
       {
         label: `رصيد الحركة السنوية من ${formatDate(from)} لغاية ${formatDate(to)}`,
         signed: block.movement,
+        key: "movement",
         fill: "FFE6F0FA",
       },
-      { label: "الرصيد الافتتاحي", signed: block.opening, fill: "FFFFF3D1" },
-      { label: "الرصيد النهائي", signed: block.final, fill: "FFE0F4E4" },
+      {
+        label: "الرصيد الافتتاحي",
+        signed: block.opening,
+        key: "opening",
+        fill: "FFFFF3D1",
+      },
+      {
+        label: "الرصيد النهائي",
+        signed: block.final,
+        key: "final",
+        fill: "FFE0F4E4",
+      },
     ];
     for (const it of items) {
-      const value = num(Math.abs(it.signed));
-      const credit = it.signed < 0;
+      const sp = block.split?.[it.key];
+      const dv = sp ? sp.d : Math.max(it.signed, 0);
+      const cv = sp ? sp.c : Math.max(-it.signed, 0);
+      const showD = sp ? dv || !cv : it.signed >= 0;
+      const showC = sp ? cv || !dv : it.signed < 0;
       foot.push([
-        { v: credit ? "" : value, fill: it.fill },
-        { v: credit ? value : "", fill: it.fill },
+        { v: showD ? num(dv) : "", fill: it.fill },
+        { v: showC ? num(cv) : "", fill: it.fill },
         { v: it.label, colSpan: 4, fill: it.fill, align: "right" },
       ]);
     }
@@ -491,7 +562,7 @@ function exportLedger() {
         r.debit ? num(r.debit) : "",
         r.credit ? num(r.credit) : "",
         r.number,
-        formatDate(r.date),
+        r.date ? formatDate(r.date) : "",
         r.type,
         r.details,
       ]),
@@ -502,7 +573,7 @@ function exportLedger() {
   exportToExcel({
     fileName: allMode
       ? "سجل الأستاذ العام (جميع الحسابات)"
-      : blocks.length > 1
+      : blocks[0].childCount
         ? `سجل الأستاذ العام - ${blocks[0].name} وما يتبعه`
         : `سجل الأستاذ العام - ${blocks[0].name}`,
     sheetName: "سجل الأستاذ العام",
