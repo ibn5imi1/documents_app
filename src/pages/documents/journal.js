@@ -227,8 +227,9 @@ function collectClosing(year, rule) {
 
 function setLine(tr, number, debit, credit) {
   $(".in-acc", tr).value = number;
-  $(".in-debit", tr).value = debit ? String(debit / 1000) : "";
-  $(".in-credit", tr).value = credit ? String(credit / 1000) : "";
+  // المبالغ بفاصلة الألف (1,234,567.5)
+  $(".in-debit", tr).value = debit ? fmtMilli(debit) : "";
+  $(".in-credit", tr).value = credit ? fmtMilli(credit) : "";
   updateName(tr);
   syncLock(tr);
 }
@@ -281,7 +282,26 @@ autoClose.addEventListener("change", () => {
   addLine();
   updateTotals();
 });
-typeSelect.addEventListener("change", syncAutoClose);
+// تغيير النوع بيد المستخدم: تُحذف كل البيانات المدخلة (الجدول والبيانات الأعلى) ويبدأ من جديد
+// (يبقى رقم المستند وتاريخه والعملة)
+typeSelect.addEventListener("change", () => {
+  autoClose.checked = false;
+  setTableLocked(false);
+
+  for (const cls of [".f-bond-number", ".f-journal", ".f-statement"])
+    $(cls, el).value = "";
+  bondDate.setValue("");
+  signers.clear();
+  $(".f-cancelled", el).checked = false;
+
+  tbody.replaceChildren();
+  addLine();
+  addLine();
+  updateTotals();
+  message("", "");
+
+  syncAutoClose();
+});
 
 // أرقام فقط (الأرقام العربية تتحول إلى لاتينية)
 numberInput.addEventListener("input", () => {
