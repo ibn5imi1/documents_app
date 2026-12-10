@@ -1,5 +1,6 @@
 // journalReport
 import { state, DEPARTMENTS } from "../../core/state.js";
+import { printVoucher } from '../../core/voucherPrint.js'
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
 import { formatDate } from "../../core/dates.js";
@@ -124,9 +125,7 @@ const typesPicker = createMultiSelect({
 $(".host-types", el).appendChild(typesPicker.el);
 
 // عند إضافة نوع قيد جديد من «إضافات» تظهر الأنواع محدَّثة
-window.addEventListener("settings-changed", () =>
-  typesPicker.setOptions(ENTRY_TYPES),
-);
+window.addEventListener('settings-changed', () => typesPicker.setOptions(ENTRY_TYPES))
 
 // لودر عند كثرة المستندات
 const loader = createLoader($(".table-wrap", el));
@@ -135,8 +134,8 @@ const drawRows = createRowRenderer({ tbody, loader });
 /* ================== أدوات ================== */
 function showError(text) {
   // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
-  $(".form-error", el).textContent = "";
-  if (text) showToast(text, "warn");
+  $('.form-error', el).textContent = ''
+  if (text) showToast(text, 'warn')
 }
 
 function showEmpty(text) {
@@ -154,12 +153,11 @@ function cell(text, className) {
 
 // خلية التسلسل «ت»: تظهر دائماً وتتسع بحسب عدد خانات آخر رقم (--seq-w)
 function seqCell(n) {
-  const td = document.createElement("td");
-  td.className = "c-seq";
-  td.style.cssText =
-    "display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap";
-  td.textContent = n;
-  return td;
+  const td = document.createElement('td')
+  td.className = 'c-seq'
+  td.style.cssText = 'display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap'
+  td.textContent = n
+  return td
 }
 
 function button(label, extraClass, onClick) {
@@ -308,9 +306,15 @@ function buildRow(doc, index) {
   const actions = document.createElement("div");
   actions.className = "actions";
   actions.append(
+    button("طباعة", "", () => printVoucher("journal", doc)),
     button("تعديل", "", () => edit(doc)),
     button("حذف", "btn-danger", () => askDelete(doc)),
   );
+  // منع التفاف نص الأزرار: الصف الواحد بلا كسر
+  actions.style.cssText = 'display:flex;flex-wrap:nowrap;gap:6px;justify-content:center'
+  for (const b of actions.children) { b.style.whiteSpace = 'nowrap'; b.style.padding = '6px 10px'; b.style.flex = '0 0 auto' }
+  actionsCell.style.whiteSpace = 'nowrap'
+  actionsCell.style.minWidth = '210px'
   actionsCell.append(actions);
   tr.append(actionsCell);
 
@@ -318,8 +322,8 @@ function buildRow(doc, index) {
 }
 
 function renderTable(docs) {
-  const seqW = Math.max(56, String(docs.length).length * 12 + 32);
-  $("th.c-seq", el).closest("table").style.setProperty("--seq-w", `${seqW}px`);
+  const seqW = Math.max(56, String(docs.length).length * 12 + 32)
+  $('th.c-seq', el).closest('table').style.setProperty('--seq-w', `${seqW}px`)
   $(".count", el).textContent = `عدد المستندات: ${docs.length}`;
   showEmpty(docs.length ? "" : "لا توجد مستندات مطابقة");
   drawRows(docs, buildRow);
