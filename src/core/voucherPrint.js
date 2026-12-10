@@ -109,7 +109,27 @@ function source(kind, data) {
         .filter((s) => s.position || s.name)
     if (signers.length) tables.push(makeTable(signers.map((s) => s.position), [signers.map((s) => s.name)]))
 
-    return { title: `${TITLES[kind]} رقم ${data.number}`, notes, tables }
+    // حقول يمكن كتابتها داخل الترويسة والتذييل بين أقواس، مثل {البيان} و{المستفيد}
+    const all = {
+        'رقم المستند': data.number,
+        'تاريخ المستند': date(data.date),
+        'البيان': data.statement,
+        'المستفيد': data.beneficiary || data.receiverName,
+        'رقم الصك': data.chequeNumber,
+        'تاريخ الصك': date(data.chequeDate),
+        'العملة': data.currency,
+        'رقم القيد': data.journalNumber,
+        'النوع': data.type,
+        'رقم السند': data.bondNumber,
+        'تاريخ السند': date(data.bondDate),
+        'أمين الصندوق': data.cashierName,
+        'المبلغ كتابة': data.amountWords,
+        'المجموع': money(kind === 'receipt' ? data.total : data.totalDebit),
+    }
+    const fields = {}
+    for (const [k, v] of Object.entries(all)) fields[k] = v == null ? '' : String(v)
+
+    return { title: `${TITLES[kind]} رقم ${data.number}`, notes, tables, fields }
 }
 
 // يفتح «مصمم الطباعة» (ترويسة، تذييل، ورق...) لمستند واحد

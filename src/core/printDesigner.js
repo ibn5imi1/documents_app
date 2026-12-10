@@ -299,6 +299,7 @@ function makeContext(source) {
     dept: DEPARTMENTS[state.dept] ?? '',
     date: `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`,
     note: source.notes.join('\n'),
+    fields: source.fields ?? {},
   }
 }
 
@@ -338,7 +339,8 @@ const REPEAT_OPTIONS = [
 ]
 
 const fill = (text, ctx, info = {}) =>
-  String(text ?? '').replace(/\{(العنوان|القسم|التاريخ|الملاحظة|الصفحة|عدد الصفحات)\}/g, (_, key) => {
+  String(text ?? '').replace(/\{([^{}]+)\}/g, (whole, key) => {
+    key = key.trim()
     const map = {
       العنوان: ctx.title,
       القسم: ctx.dept,
@@ -346,8 +348,9 @@ const fill = (text, ctx, info = {}) =>
       الملاحظة: ctx.note,
       الصفحة: info.no,
       'عدد الصفحات': info.total,
+      ...(ctx.fields ?? {}),
     }
-    return map[key] ?? ''
+    return key in map ? (map[key] ?? '') : whole
   })
 
 /* ================== الصور ================== */
@@ -385,10 +388,10 @@ export function openPrintDesigner({ el }) {
 }
 
 // فتح المصمم بمصدر جاهز (مثل مستند واحد): { title, notes: [نصوص], tables: [عناصر table] }
-export function openPrintDesignerWith({ title, notes = [], tables = [] }) {
+export function openPrintDesignerWith({ title, notes = [], tables = [], fields = {} }) {
   if (overlay) return
   if (!tables.length) return showToast('لا توجد بيانات للطباعة', 'delete')
-  buildDesigner({ title, notes, tables: tables.map(cleanTable) })
+  buildDesigner({ title, notes, fields, tables: tables.map(cleanTable) })
 }
 
 function buildDesigner(source) {
@@ -1273,7 +1276,8 @@ function buildDesigner(source) {
       <h4>خصائص ${titles[item.type]}</h4>
       <div class="pd-grid">${specific}${pos}</div>
       ${item.type === 'text'
-        ? '<p class="pd-hint">يمكنك كتابة: {العنوان} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات} فتُستبدل بقيم الكشف الحالي.</p>'
+        ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(ctx.fields ?? {}).map((k) => ` {${k}}`).join('')} فتُستبدل بالقيم الحالية.</p>`
+
         : ''
       }
       <div class="pd-actions">
