@@ -120,6 +120,32 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, JSON.stringify(db))
       }
 
+      // استبدال كل البيانات مرة واحدة (استيراد نسخة احتياطية من صفحة الإعدادات)
+      // النسخة السابقة تبقى محفوظة في db.backup.json
+      if (req.method === 'PUT' && url.pathname === '/api/data') {
+        if (!(req.headers['content-type'] ?? '').includes('application/json')) {
+          return send(res, 415, '{"error":"json only"}')
+        }
+
+        let value
+        try {
+          value = JSON.parse(await readBody(req, 200 * 1024 * 1024))
+        } catch {
+          return send(res, 400, '{"error":"bad json"}')
+        }
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+          return send(res, 400, '{"error":"object expected"}')
+        }
+
+        const next = {}
+        for (const [key, rows] of Object.entries(value)) {
+          if (KEY_PATTERN.test(key) && Array.isArray(rows)) next[key] = rows
+        }
+        db = next
+        saveDb()
+        return send(res, 200, '{"ok":true}')
+      }
+
       // حفظ مفتاح واحد (مثل docs:payment-vouchers:pharmacy)
       const match = url.pathname.match(/^\/api\/data\/(.+)$/)
       if (req.method === 'PUT' && match) {

@@ -221,3 +221,100 @@ export function scopeHasData(scope) {
       key.startsWith('docs:') && key.endsWith(suffix) && Array.isArray(rows) && rows.length > 0
   )
 }
+
+/* ================== النسخ الاحتياطي والاستيراد (صفحة الإعدادات) ================== */
+// مفاتيح لا تدخل في النسخة الاحتياطية: بيانات الدخول لا تُصدَّر ولا تُستورد
+const PRIVATE_KEYS = ['docs:app-users:all']
+const KEY_RE = /^docs:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/
+const isDataKey = (key) => KEY_RE.test(key) && !PRIVATE_KEYS.includes(key)
+
+// كل البيانات الحالية (نسخة)
+export function exportAllData() {
+  const data = {}
+  for (const [key, rows] of Object.entries(cache)) {
+    if (isDataKey(key) && Array.isArray(rows)) data[key] = structuredClone(rows)
+  }
+  return data
+}
+
+// دمج قائمتين بدون تكرار:
+// - السجل الذي له id: يُضاف فقط إذا لم يوجد سجل بنفس الرقم
+// - عدّادات الترقيم [{ last }]: نأخذ الأكبر
+// - إضافات الإعدادات (عملة، قسم...): لا نكرر الاسم نفسه
+function mergeRows(key, current, incoming) {
+  if (!current.length) return structuredClone(incoming)
+
+  const isCounter = (rows) => rows.length === 1 && rows[0] && 'last' in rows[0]
+  if (isCounter(current) && isCounter(incoming)) {
+    return [{ last: Math.max(Number(current[0].last) || 0, Number(incoming[0].last) || 0) }]
+  }
+
+  const result = structuredClone(current)
+  const ids = new Set(current.filter((r) => r?.id != null).map((r) => String(r.id)))
+  const names = new Set(
+    key.startsWith('docs:setting-') ? current.map((r) => String(r?.name ?? '').trim()) : []
+  )
+  const same = new Set(current.map((r) => JSON.stringify(r)))
+
+  for (const row of incoming) {
+    if (row?.id != null && ids.has(String(row.id))) continue
+    if (names.size && names.has(String(row?.name ?? '').trim())) continue
+    if (same.has(JSON.stringify(row))) continue
+    result.push(structuredClone(row))
+    if (row?.id != null) ids.add(String(row.id))
+  }
+  return result
+}
+
+// استيراد بيانات من نسخة احتياطية
+// how = 'merge'   → تُضاف فوق البيانات الحالية
+// how = 'replace' → تُحذف البيانات الحالية وتُوضع المستوردة مكانها
+export async function importAllData(incoming, how) {
+  const clean = {}
+  for (const [key, rows] of Object.entries(incoming ?? {})) {
+    if (isDataKey(key) && Array.isArray(rows)) clean[key] = rows
+  }
+
+  // الدمج: بيانات الدخول تبقى كما هي
+  // الاستبدال: تُحذف أيضاً، فيرجع الدخول إلى الحساب الافتراضي (admin / admin)
+  const next = {}
+
+  if (how === 'merge') {
+    for (const key of PRIVATE_KEYS) if (key in cache) next[key] = structuredClone(cache[key])
+    for (const [key, rows] of Object.entries(cache)) {
+      if (isDataKey(key) && Array.isArray(rows)) next[key] = structuredClone(rows)
+    }
+    for (const [key, rows] of Object.entries(clean)) {
+      next[key] = mergeRows(key, next[key] ?? [], rows)
+    }
+  } else {
+    Object.assign(next, structuredClone(clean))
+  }
+
+  // ننتظر انتهاء أي حفظ جارٍ قبل الكتابة
+  await writeQueue
+
+  if (mode === 'server') {
+    const res = await fetch('/api/data', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(next),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  } else {
+    // وضع المتصفح: نحذف المفاتيح القديمة ثم نكتب الجديدة
+    const backup = readBrowserData()
+    try {
+      for (const key of Object.keys(backup)) localStorage.removeItem(key)
+      for (const [key, rows] of Object.entries(next)) localStorage.setItem(key, JSON.stringify(rows))
+    } catch (error) {
+      // المساحة امتلأت: نرجع البيانات كما كانت
+      for (const key of Object.keys(localStorage)) if (key.startsWith('docs:')) localStorage.removeItem(key)
+      for (const [key, rows] of Object.entries(backup)) localStorage.setItem(key, JSON.stringify(rows))
+      throw error
+    }
+  }
+
+  cache = next
+  window.dispatchEvent(new Event('data-refreshed'))
+}

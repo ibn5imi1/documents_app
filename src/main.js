@@ -26,6 +26,8 @@ import monthlyTotals from "./pages/balance/monthlyTotals.js";
 import trialAnnualBefore from "./pages/balance/annualBeforeClosing.js";
 import trialAnnualAfter from "./pages/balance/annualAfterClosing.js";
 import addPosition from './pages/settings/positions.js'
+import appSettings from "./pages/settings/appSettings.js"; // صفحة الإعدادات
+import { checkLogin, getOrgProfile } from "./core/appProfile.js";
 import { attachPrintButtons } from "./core/printDesigner.js";
 
 const PAGES = [
@@ -47,15 +49,13 @@ const PAGES = [
   addDepartment,
   addEntryType,
   addPosition,
+  appSettings,
 ];
 
 // خاص للطباعة: يربط كل صفحة بزر الطباعة الخاص بها (إن وُجد)
 attachPrintButtons(PAGES);
 
-// ===== مؤقت للتجربة، لاحقاً يُستبدل بقاعدة البيانات =====
-// name = اسم المحاسب الذي يظهر مسبقاً في المستندات
-const USERS = [{ username: "admin", password: "1234", name: "المدير" }];
-
+// حساب الدخول يُدار من صفحة «الإعدادات» (الافتراضي: admin / admin)
 const pageMap = {};
 let currentPageId = "page-home";
 
@@ -121,16 +121,32 @@ window.addEventListener("settings-changed", () => {
   pageMap[currentPageId]?.render();
 });
 
+/* ================== شعار واسم المؤسسة ================== */
+// يظهران في النافبار وشاشة الدخول، ويتحدثان عند الحفظ من صفحة الإعدادات
+function applyBrand() {
+  const { orgName, logo } = getOrgProfile();
+  document.querySelectorAll(".nav-brand, .login-brand").forEach((box) => {
+    box.classList.toggle("hidden", !orgName && !logo);
+    box.querySelector(".org-name").textContent = orgName;
+    const img = box.querySelector(".org-logo");
+    img.classList.toggle("hidden", !logo);
+    if (logo) img.src = logo;
+    else img.removeAttribute("src");
+  });
+  document.title = orgName ? `${orgName} - تنظيم مستندات` : "تنظيم مستندات";
+}
+applyBrand();
+window.addEventListener("profile-changed", applyBrand);
+window.addEventListener("data-refreshed", applyBrand);
+
 /* ================== تسجيل الدخول والخروج ================== */
-$("#login-form").addEventListener("submit", (e) => {
+$("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const username = $("#username").value.trim();
   const password = $("#password").value;
 
-  const user = USERS.find(
-    (u) => u.username === username && u.password === password,
-  );
+  const user = await checkLogin(username, password);
   if (!user) {
     $("#login-error").textContent = "اسم المستخدم أو كلمة المرور غير صحيحة";
     return;

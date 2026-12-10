@@ -33,6 +33,7 @@
 @import "./styles/pages/receipt.css";
 @import "./styles/pages/receipt-report.css";
 @import "./styles/pages/settings.css";
+@import "./styles/pages/app-settings.css";
 
 /* ===== الطباعة (آخر شيء) ===== */
 @import "./styles/shared/print.css";

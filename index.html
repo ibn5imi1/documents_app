@@ -11,6 +11,11 @@
       <!-- شاشة تسجيل الدخول -->
       <section id="screen-login" class="screen login-screen">
         <form id="login-form" class="login-box">
+          <!-- شعار واسم المؤسسة (من صفحة الإعدادات) -->
+          <div class="login-brand hidden">
+            <img class="org-logo hidden" alt="" />
+            <p class="org-name"></p>
+          </div>
           <h1>تسجيل الدخول</h1>
           <input
             id="username"
@@ -100,9 +105,20 @@
                 <li data-page="page-add-position">منصب جديد</li>
               </ul>
             </li>
+
+            <li class="nav-item">
+              <span class="nav-link" data-page="page-app-settings"
+                >الإعدادات</span
+              >
+            </li>
           </ul>
 
           <div class="nav-tools">
+            <!-- شعار واسم المؤسسة (من صفحة الإعدادات) -->
+            <div class="nav-brand hidden">
+              <img class="org-logo hidden" alt="" />
+              <span class="org-name"></span>
+            </div>
             <label for="dept-select">القسم:</label>
             <select id="dept-select"></select>
             <button id="btn-logout" class="btn btn-light" type="button">
@@ -113,8 +129,7 @@
 
         <main id="content">
           <!-- الصفحة الرئيسية البيضاء -->
-          <section id="page-home" class="page hidden">
-          </section>
+          <section id="page-home" class="page hidden"></section>
           <!-- صفحات الجداول تُضاف هنا تلقائياً -->
         </main>
       </div>

@@ -5,6 +5,7 @@ import sheetCss from '../styles/shared/printSheet.css?inline'
 import { state, DEPARTMENTS } from './state.js'
 import { loadRows, saveRows } from './storage.js'
 import { showToast } from './toast.js'
+import { getOrgProfile } from './appProfile.js'
 
 const STORE = 'print-templates' // التصاميم المحفوظة (عامة لكل الكشوف)
 const LAST_KEY = 'print-last-template' // آخر تصميم استُعمل
@@ -344,6 +345,7 @@ const fill = (text, ctx, info = {}) =>
     const map = {
       العنوان: ctx.title,
       القسم: ctx.dept,
+      المؤسسة: getOrgProfile().orgName,
       التاريخ: ctx.date,
       الملاحظة: ctx.note,
       الصفحة: info.no,
@@ -1276,7 +1278,7 @@ function buildDesigner(source) {
       <h4>خصائص ${titles[item.type]}</h4>
       <div class="pd-grid">${specific}${pos}</div>
       ${item.type === 'text'
-        ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(ctx.fields ?? {}).map((k) => ` {${k}}`).join('')} فتُستبدل بالقيم الحالية.</p>`
+        ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {المؤسسة} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(ctx.fields ?? {}).map((k) => ` {${k}}`).join('')} فتُستبدل بالقيم الحالية.</p>`
 
         : ''
       }
