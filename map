@@ -1,4 +1,6 @@
 documents_app/                   (⛔ = لا يُرفع على GitHub، موجود في .gitignore)
+├── build/                       ← موارد electron-builder (buildResources)
+│   └── icon.ico                 ← أيقونة البرنامج (تُستخدم تلقائياً في ملف التثبيت والبرنامج)
 ├── electron/
 │   └── main.js                  ← نقطة تشغيل Electron: يحدد مجلد البيانات، يشغّل الخادم على المنفذ 3000 ويفتح نافذة البرنامج
 ├── server/

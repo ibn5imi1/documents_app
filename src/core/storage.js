@@ -223,19 +223,24 @@ export function scopeHasData(scope) {
 }
 
 /* ================== النسخ الاحتياطي والاستيراد (صفحة الإعدادات) ================== */
-// مفاتيح لا تدخل في النسخة الاحتياطية: بيانات الدخول لا تُصدَّر ولا تُستورد
-const PRIVATE_KEYS = ['docs:app-users:all']
+// بيانات الدخول (اسم المستخدم وبصمة كلمة المرور): تدخل في النسخة الاحتياطية المشفّرة،
+// وتُستورد فقط عند «حذف البيانات الحالية واستبدالها»
+const ACCOUNT_KEY = 'docs:app-users:all'
 const KEY_RE = /^docs:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/
-const isDataKey = (key) => KEY_RE.test(key) && !PRIVATE_KEYS.includes(key)
+const isDataKey = (key) => KEY_RE.test(key) && key !== ACCOUNT_KEY
 
-// كل البيانات الحالية (نسخة)
+// كل البيانات الحالية (نسخة) مع حساب الدخول
 export function exportAllData() {
   const data = {}
   for (const [key, rows] of Object.entries(cache)) {
-    if (isDataKey(key) && Array.isArray(rows)) data[key] = structuredClone(rows)
+    if (KEY_RE.test(key) && Array.isArray(rows)) data[key] = structuredClone(rows)
   }
   return data
 }
+
+// هل في النسخة المستوردة حساب دخول؟ (النسخ القديمة لا تحتوي عليه)
+export const hasAccount = (incoming) =>
+  Array.isArray(incoming?.[ACCOUNT_KEY]) && incoming[ACCOUNT_KEY].length > 0
 
 // دمج قائمتين بدون تكرار:
 // - السجل الذي له id: يُضاف فقط إذا لم يوجد سجل بنفس الرقم
@@ -275,12 +280,15 @@ export async function importAllData(incoming, how) {
     if (isDataKey(key) && Array.isArray(rows)) clean[key] = rows
   }
 
-  // الدمج: بيانات الدخول تبقى كما هي
-  // الاستبدال: تُحذف أيضاً، فيرجع الدخول إلى الحساب الافتراضي (admin / admin)
   const next = {}
 
+  // حساب الدخول:
+  // - الدمج: يبقى الحساب الحالي
+  // - الاستبدال: يُؤخذ الحساب من النسخة المستوردة، وإذا لم يكن فيها حساب (نسخة قديمة) يبقى الحالي
+  const account = how === 'replace' && hasAccount(incoming) ? incoming[ACCOUNT_KEY] : cache[ACCOUNT_KEY]
+  if (Array.isArray(account)) next[ACCOUNT_KEY] = structuredClone(account)
+
   if (how === 'merge') {
-    for (const key of PRIVATE_KEYS) if (key in cache) next[key] = structuredClone(cache[key])
     for (const [key, rows] of Object.entries(cache)) {
       if (isDataKey(key) && Array.isArray(rows)) next[key] = structuredClone(rows)
     }

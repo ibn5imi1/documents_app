@@ -2,7 +2,7 @@ import { $ } from '../../core/utils.js'
 import { state } from '../../core/state.js'
 import { showToast } from '../../core/toast.js'
 import { confirmDelete } from '../../core/confirm.js'
-import { exportAllData, importAllData } from '../../core/storage.js'
+import { exportAllData, importAllData, hasAccount } from '../../core/storage.js'
 import { BACKUP_EXT, encryptBackup, inspectBackup, decryptBackup } from '../../core/backupCrypto.js'
 import {
     getOrgProfile,
@@ -52,12 +52,13 @@ el.innerHTML = `
 
       <label class="as-field"><span>اسم المستخدم <em class="req">*</em></span>
         <input class="as-username" type="text" autocomplete="off" /></label>
+         <label class="as-field"><span>كلمة المرور الحالية <em class="req">*</em></span>
+        <input class="as-cur-pass" type="password" autocomplete="current-password" /></label>
       <label class="as-field"><span>كلمة المرور الجديدة</span>
         <input class="as-new-pass" type="password" autocomplete="new-password" /></label>
       <label class="as-field"><span>تأكيد كلمة المرور الجديدة</span>
         <input class="as-new-pass2" type="password" autocomplete="new-password" /></label>
-      <label class="as-field"><span>كلمة المرور الحالية <em class="req">*</em></span>
-        <input class="as-cur-pass" type="password" autocomplete="current-password" /></label>
+     
 
       <p class="as-error as-acc-error error"></p>
       <button class="btn btn-primary as-acc-save" type="button">حفظ الحساب</button>
@@ -66,7 +67,7 @@ el.innerHTML = `
     <!-- النسخ الاحتياطي -->
     <div class="as-card as-wide">
       <h3>النسخ الاحتياطي</h3>
-      <p class="filter-hint">احفظ نسخة من كل بيانات البرنامج في ملف، واستوردها لاحقاً على هذا الجهاز أو جهاز آخر. الملف مشفّر ولا يُفتح إلا من هذا البرنامج. (اسم المستخدم وكلمة المرور لا يدخلان في النسخة.)</p>
+      <p class="filter-hint">احفظ نسخة من كل بيانات البرنامج في ملف، واستوردها لاحقاً على هذا الجهاز أو جهاز آخر. الملف مشفّر ولا يُفتح إلا من هذا البرنامج. (تحفظ معها اسم المستخدم وكلمة المرور.)</p>
 
       <div class="as-backup-row">
         <div class="as-backup-item">
@@ -83,7 +84,7 @@ el.innerHTML = `
         </div>
         <div class="as-backup-item">
           <b>استيراد بيانات</b>
-          <span>اختر ملف نسخة احتياطية، ثم اختر: إضافته فوق البيانات الحالية، أو حذف الحالية ووضعه مكانها. عند الحذف والاستبدال يُحذف أيضاً اسم المستخدم وكلمة المرور، ويرجع الدخول إلى admin / admin.</span>
+          <span>اختر ملف نسخة احتياطية، ثم اختر: إضافته فوق البيانات الحالية، أو حذف الحالية ووضعه مكانها. عند الحذف والاستبدال يُؤخذ اسم المستخدم وكلمة المرور من النسخة المستوردة.</span>
           <button class="btn btn-light as-import" type="button">⬆ استيراد بيانات</button>
         </div>
       </div>
@@ -110,7 +111,7 @@ el.innerHTML = `
       <button type="button" class="btn btn-danger as-replace">حذف البيانات الحالية واستبدالها</button>
       <button type="button" class="btn btn-light as-cancel">إلغاء</button>
     </div>
-    <p class="as-hint">الحذف والاستبدال يحذف أيضاً اسم المستخدم وكلمة المرور، فيرجع الدخول إلى admin / admin.</p>
+    <p class="as-hint as-account-hint"></p>
     <p class="as-hint">ننصح بحفظ نسخة احتياطية من بياناتك الحالية قبل الاستيراد.</p>
     </div>
   </dialog>
@@ -247,6 +248,9 @@ function showChoice(data) {
     lockedBytes = null
     const records = Object.values(data).reduce((sum, rows) => sum + rows.length, 0)
     $('.as-import-info', el).textContent = `الملف: ${pendingName} — فيه ${records} سجل.`
+    $('.as-account-hint', el).textContent = hasAccount(data)
+        ? 'عند الحذف والاستبدال يصبح الدخول باسم المستخدم وكلمة المرور الموجودين في النسخة المستوردة. الإضافة فوق الحالية تُبقي حسابك الحالي.'
+        : 'هذه النسخة قديمة ولا تحتوي على حساب دخول، لذلك يبقى اسم المستخدم وكلمة المرور الحاليان في الحالتين.'
     $('.as-unlock', el).classList.add('hidden')
     $('.as-choose', el).classList.remove('hidden')
 }
@@ -316,9 +320,10 @@ async function runImport(how) {
     pending = null
     dialog.close()
     if (!data) return
+    const withAccount = how === 'replace' && hasAccount(data)
 
     if (how === 'replace') {
-        const ok = await confirmDelete('سيتم حذف كل البيانات الحالية (ومعها اسم المستخدم وكلمة المرور) ووضع بيانات الملف مكانها. هل أنت متأكد؟')
+        const ok = await confirmDelete('سيتم حذف كل البيانات الحالية ووضع بيانات الملف مكانها. هل أنت متأكد؟')
         if (!ok) return
     }
 
@@ -326,7 +331,13 @@ async function runImport(how) {
         await importAllData(data, how)
         fillForms()
         window.dispatchEvent(new Event('profile-changed'))
-        showToast(how === 'merge' ? 'تمت إضافة البيانات فوق البيانات الحالية' : 'تم استبدال البيانات. الدخول القادم: admin / admin', 'success')
+        const msg =
+            how === 'merge'
+                ? 'تمت إضافة البيانات فوق البيانات الحالية'
+                : withAccount
+                    ? `تم استبدال البيانات. الدخول القادم بحساب النسخة المستوردة (اسم المستخدم: ${getAccount().username})`
+                    : 'تم استبدال البيانات. حساب الدخول بقي كما هو (النسخة لا تحتوي على حساب)'
+        showToast(msg, 'success')
     } catch {
         showToast('تعذّر استيراد البيانات. لم يتغير شيء.', 'delete')
     }
