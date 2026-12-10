@@ -4,7 +4,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DATA_DIR = path.join(ROOT, 'data')
+// في تطبيق Electron يُمرَّر مجلد البيانات من electron/main.js
+const DATA_DIR = process.env.DOCS_DATA_DIR || path.join(ROOT, 'data')
 const DATA_FILE = path.join(DATA_DIR, 'db.json')
 const BACKUP_FILE = path.join(DATA_DIR, 'db.backup.json')
 const DIST_DIR = path.join(ROOT, 'dist')

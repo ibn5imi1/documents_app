@@ -1,97 +1,114 @@
-src/
-├── main.js                  ← الدخول، النافبار، التنقل فقط
-├── style.css
-└── styles/
-    ├── shared/                ← المشترك
-    │   ├── variables.css
-    │   ├── scrollbar.css
-    │   ├── base.css
-    │   ├── navbar.css
-    │   ├── dialogs.css
-    │   ├── reports.css
-    │   ├── voucher-form.css
-    │   ├── loader.css
-    │   ├── toast.css
-    │   ├── date-picker.css
-    │   ├── account-picker.css
-    │   ├── select.css
-    │   ├── multi-select.css
-    │   ├── checkbox.css
-    │   ├── print.css 
-    │   ├── printSheet.css
-    │   ├── printDesigner.css
-    │   └── dropdown.css
-    └── pages/                 ← لكل صفحة
-        ├── login.css
-        ├── home.css
-        ├── table-page.css
-        ├── payment-report.css
-        ├── journal.css
-        ├── journal-report.css
-        ├── general-journal.css
-        ├── receipt.css
-        ├── receipt-report.css
-        ├── settings.css 
-        ├── balance.css 
-        └── general-ledger.css
-            
-                
-├── core/
-│   ├── state.js             ← العملات والمستخدم الحالي
-│   ├── utils.js             ← أدوات (بحث، ترتيب)
-│   ├── dates.js             ← (الأشهر العربية، السنة الكبيسة)
-│   ├── datePicker.js        ← (التقويم)
-│   ├── nav.js               ← (الانتقال بين الصفحات من أي ملف)
-│   ├── storage.js           ← التخزين (يُستبدل بقاعدة البيانات لاحقاً)
-│   ├── seed.js              ← تحميل البيانات الافتراضية
-│   ├── tablePage.js         ← قالب صفحة الجدول (إضافة/بحث/تعديل/طباعة)
-│   ├── numbering.js         ← (الترقيم المتسلسل)
-│   ├── loader.js            ← (اللودر ورسم الجداول الكبيرة)
-│   ├── toast.js             ← (الرسائل المنبثقة)
-│   ├── accountPicker.js     ← (اختيار الحساب بالاسم أو الرقم مع القائمة)
-│   ├── multiSelect.js       ← (اختيار الحساب بالاسم أو الرقم مع القائمة)
-│   ├── settings.js          ←  (قراءة وحفظ الإضافات)       
-│   ├── excelExport.js       ←  (ملف الاكسل)       
-│   ├── lists.js             ← (تعبئة قوائم العملة والنوع)
-│   ├── listPage.js          ←  (قالب صفحة إضافة)
-│   ├── dropdown.js          ←  (تغيير ستايل سكرول بار)
-│   ├── navClick.js          ←  (  الضغط على نافبار )
-│   ├── signers.js           ←  ( حقول المناصب)
-│   ├── printDesigner.js     ←  ( تصميم الطباعة )
-│   ├── homeSplash.js        ←  (الصفحة الاولى البيضاء)
-│   ├── voucherPrint.js      ←  (حفظ و طباعة)
-│   └── confirm.js           ← (نافذة تأكيد الحذف)
-└── pages/
-│    ├── documents/           ← مجلد قائمة "مستندات"
-│    │   ├── payment.js       ← مستند صرف
-│    │   ├── journal.js       ← مستند قيد (مؤقت)
-│    │   └── receipt.js       ← وصل قبض (مؤقت)
-│    ├── reports/             ← مجلد قائمة "كشوفات"
-│    │   │paymentReport.js      ← كشف مستندات صرف
-│    │   ├── journalReport.js      ← مؤقت
-│    │   └── receiptReport.js      ← مؤقت
-│    └── registers/ مجلد التقارير
-│    │    ├── generalJournal.js سجل اليومية العامة
-│    │    ├── generalLedger.js سجل الأستاذ العام
-│    │    └── guide/               ← مجلد قائمة "الدليل"
-│    │    ├── accounts.js      ← الدليل المحاسبي
-│    │    ├── accounts.txt     ← بياناته الافتراضية
-│    │    └── costcenters.js   ← مراكز التكلفة
-│    └── settings /  مجلد الاعدادات
-│    │     ├── currencies.js ← الاعدات لاضافة عملة
-│    │     ├── departments.js ← الاعدات لاضافة قسم
-│    │     ├── positions.js ← الاعدات لاضافة منصب
-│    │     └── entryTypes.js ← الاعدات لاضافة نوع قيد
-│    └── balance
-│          ├── annualBeforeClosing.js ← جديد (الميزان السنوي قبل الغلق) 
-│          ├── monthly.js  ← جديد (مؤقت)
-│          ├── monthlyBalances  ← جديد (مؤقت)
-│          ├── monthlyTotals.js
-│          └── annualAfterClosing.js  جديد 
-└──server
-    └── server.js
-.gitignore
-index.html
-map
-package-lock.json
-package.json
+documents_app/                   (⛔ = لا يُرفع على GitHub، موجود في .gitignore)
+├── electron/
+│   └── main.js                  ← نقطة تشغيل Electron: يحدد مجلد البيانات، يشغّل الخادم على المنفذ 3000 ويفتح نافذة البرنامج
+├── server/
+│   └── server.js                ← الخادم المحلي (يحفظ البيانات ويعرض ملفات dist)
+├── src/
+│   ├── main.js                  ← الدخول، النافبار، التنقل فقط
+│   ├── style.css
+│   ├── assets/
+│   │   └── logo.png             ← الشعار (يُستخدم في الصفحة الأولى)
+│   ├── core/
+│   │   ├── state.js             ← العملات والمستخدم الحالي
+│   │   ├── utils.js             ← أدوات (بحث، ترتيب)
+│   │   ├── dates.js             ← (الأشهر العربية، السنة الكبيسة)
+│   │   ├── datePicker.js        ← (التقويم)
+│   │   ├── nav.js               ← (الانتقال بين الصفحات من أي ملف)
+│   │   ├── navClick.js          ← (الضغط على النافبار)
+│   │   ├── storage.js           ← التخزين (يُستبدل بقاعدة البيانات لاحقاً)
+│   │   ├── seed.js              ← تحميل البيانات الافتراضية
+│   │   ├── tablePage.js         ← قالب صفحة الجدول (إضافة/بحث/تعديل/طباعة)
+│   │   ├── listPage.js          ← (قالب صفحة إضافة)
+│   │   ├── placeholderPage.js   ← (صفحة مؤقتة "قيد التطوير")
+│   │   ├── numbering.js         ← (الترقيم المتسلسل)
+│   │   ├── loader.js            ← (اللودر ورسم الجداول الكبيرة)
+│   │   ├── toast.js             ← (الرسائل المنبثقة)
+│   │   ├── confirm.js           ← (نافذة تأكيد الحذف)
+│   │   ├── accountPicker.js     ← (اختيار الحساب بالاسم أو الرقم مع القائمة)
+│   │   ├── multiSelect.js       ← (قائمة منسدلة متعددة الاختيار)
+│   │   ├── dropdown.js          ← (تغيير ستايل سكرول بار)
+│   │   ├── lists.js             ← (تعبئة قوائم العملة والنوع)
+│   │   ├── settings.js          ← (قراءة وحفظ الإضافات)
+│   │   ├── signers.js           ← (حقول المناصب)
+│   │   ├── excelExport.js       ← (ملف الاكسل)
+│   │   ├── printDesigner.js     ← (تصميم الطباعة)
+│   │   ├── voucherPrint.js      ← (حفظ و طباعة)
+│   │   └── homeSplash.js        ← (الصفحة الاولى البيضاء)
+│   ├── pages/
+│   │   ├── documents/           ← مجلد قائمة "مستندات"
+│   │   │   ├── payment.js       ← مستند صرف
+│   │   │   ├── journal.js       ← مستند قيد
+│   │   │   └── receipt.js       ← وصل قبض
+│   │   ├── reports/             ← مجلد قائمة "كشوفات"
+│   │   │   ├── paymentReport.js ← كشف مستندات صرف
+│   │   │   ├── journalReport.js ← كشف مستندات قيد
+│   │   │   └── receiptReport.js ← كشف وصولات قبض
+│   │   ├── registers/           ← مجلد التقارير
+│   │   │   ├── generalJournal.js ← سجل اليومية العامة
+│   │   │   └── generalLedger.js  ← سجل الأستاذ العام
+│   │   ├── guide/               ← مجلد قائمة "الدليل"
+│   │   │   ├── accounts.js      ← الدليل المحاسبي
+│   │   │   ├── accounts.txt     ← بياناته الافتراضية
+│   │   │   └── costcenters.js   ← مراكز التكلفة
+│   │   ├── balance/             ← مجلد موازين المراجعة
+│   │   │   ├── monthlyTotals.js       ← ميزان المراجعة الشهري (بالمجاميع)
+│   │   │   ├── monthlyBalances.js     ← ميزان المراجعة الشهري (بالأرصدة)
+│   │   │   ├── annualBeforeClosing.js ← ميزان المراجعة السنوي (قبل الغلق)
+│   │   │   ├── annualAfterClosing.js  ← ميزان المراجعة السنوي (بعد الغلق)
+│   │   │   └── monthly.js             ← نسخة قديمة مؤقتة (غير مستخدمة في main.js)
+│   │   └── settings/            ← مجلد الاعدادات
+│   │       ├── currencies.js    ← الاعدادات لاضافة عملة
+│   │       ├── departments.js   ← الاعدادات لاضافة قسم
+│   │       ├── positions.js     ← الاعدادات لاضافة منصب
+│   │       └── entryTypes.js    ← الاعدادات لاضافة نوع قيد
+│   └── styles/
+│       ├── shared/              ← المشترك
+│       │   ├── variables.css
+│       │   ├── base.css
+│       │   ├── scrollbar.css
+│       │   ├── navbar.css
+│       │   ├── dialogs.css
+│       │   ├── reports.css
+│       │   ├── voucher-form.css
+│       │   ├── loader.css
+│       │   ├── toast.css
+│       │   ├── date-picker.css
+│       │   ├── account-picker.css
+│       │   ├── select.css
+│       │   ├── multi-select.css
+│       │   ├── checkbox.css
+│       │   ├── dropdown.css
+│       │   ├── print.css
+│       │   ├── printSheet.css
+│       │   └── printDesigner.css
+│       └── pages/               ← لكل صفحة
+│           ├── login.css
+│           ├── home.css
+│           ├── table-page.css
+│           ├── settings.css
+│           ├── journal.css
+│           ├── receipt.css
+│           ├── payment-report.css
+│           ├── journal-report.css
+│           ├── receipt-report.css
+│           ├── general-journal.css
+│           ├── general-ledger.css
+│           └── balance.css
+├── node_modules/                ⛔ المكتبات المثبتة (npm install)
+├── dist/                        ⛔ ناتج vite build (الواجهة الجاهزة التي يحزمها electron-builder)
+├── release/                     ⛔ ناتج npm run build (electron-builder)
+│   ├── win-unpacked/            ⛔ البرنامج جاهز للتشغيل بدون تثبيت
+│   └── Documents App Setup *.exe ⛔ ملف التثبيت
+├── data/                        ⛔ بيانات البرنامج عند التشغيل بالمتصفح (npm run dev / start)
+│   ├── db.json                  ⛔ قاعدة البيانات
+│   └── db.backup.json           ⛔ النسخة الاحتياطية
+├── logs/ و *.log                ⛔ ملفات السجلات
+├── .gitignore
+├── index.html
+├── map                          ← هذا الملف (خريطة المشروع)
+├── package.json                 ← الأوامر: dev، start، app (تشغيل Electron)، build (ملف التثبيت)، build:web، deploy
+├── package-lock.json
+└── vite.config.js
+
+ملاحظة: في البرنامج المثبَّت (Electron) لا تُحفظ البيانات في data/ داخل المشروع،
+بل في مجلد المستخدم: userData/data/db.json (على ويندوز: %APPDATA%/<اسم البرنامج>/data)
