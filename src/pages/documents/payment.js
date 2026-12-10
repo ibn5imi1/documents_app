@@ -1,7 +1,8 @@
 // payment.js - صفحة مستند صرف
 import { state, DEPARTMENTS, CURRENCIES } from "../../core/state.js";
-import { fillCurrencySelect } from "../../core/lists.js";
-import { signersHTML, createSigners } from "../../core/signers.js";
+import { printVoucher } from "../../core/voucherPrint.js"
+import { fillCurrencySelect } from '../../core/lists.js'
+import { signersHTML, createSigners } from '../../core/signers.js'
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
 import { todayISO } from "../../core/dates.js";
@@ -91,6 +92,7 @@ el.innerHTML = `
 
   <div class="voucher-actions">
     <button class="btn btn-primary btn-save" type="button">حفظ المستند</button>
+    <button class="btn btn-primary btn-save-print" type="button">حفظ وطباعة</button>
     <button class="btn btn-light btn-new" type="button">مستند جديد</button>
   </div>
   <p class="form-error error"></p>
@@ -110,13 +112,12 @@ const chequeDate = createDateField();
 $(".host-date", el).appendChild(docDate.el);
 $(".host-cheque-date", el).appendChild(chequeDate.el);
 
+
 // قائمة العملات: تُؤخذ من «إضافات ← عملة جديدة»
-const currencySelect = $(".f-currency", el);
-const signers = createSigners(el);
-fillCurrencySelect(currencySelect);
-window.addEventListener("settings-changed", () =>
-  fillCurrencySelect(currencySelect),
-);
+const currencySelect = $('.f-currency', el)
+const signers = createSigners(el)
+fillCurrencySelect(currencySelect)
+window.addEventListener('settings-changed', () => fillCurrencySelect(currencySelect))
 
 /* ================== رقم المستند ================== */
 const numberInput = $(".f-number", el);
@@ -284,9 +285,9 @@ function resetForm() {
   setNumber(numbering.next(state.dept)); // الرقم المقترح، ويمكن تعديله
   docDate.setValue(todayISO());
   chequeDate.setValue("");
-  fillCurrencySelect(currencySelect, "");
+  fillCurrencySelect(currencySelect, '');
   $(".f-cancelled", el).checked = false;
-  signers.clear();
+  signers.clear()
 
   tbody.replaceChildren();
   addLine();
@@ -309,7 +310,7 @@ function loadForEdit(doc) {
   $(".f-beneficiary", el).value = doc.beneficiary ?? "";
   $(".f-cheque-number", el).value = doc.chequeNumber ?? "";
   chequeDate.setValue(doc.chequeDate ?? "");
-  fillCurrencySelect(currencySelect, doc.currency ?? "");
+  fillCurrencySelect(currencySelect, doc.currency ?? '');
   $(".f-journal", el).value = doc.journalNumber ?? "";
   signers.set(doc.signers);
   $(".f-statement", el).value = doc.statement ?? "";
@@ -332,7 +333,7 @@ function loadForEdit(doc) {
 }
 
 /* ================== الحفظ ================== */
-function save() {
+function save(andPrint = false) {
   const isNew = editingId === null;
   const date = docDate.getValue();
   const cancelled = $(".f-cancelled", el).checked;
@@ -459,6 +460,7 @@ function save() {
       updatedAt: new Date().toISOString(),
     };
     saveRows(STORE_KEY, scope, docs);
+    if (andPrint) printVoucher('payment', data);
     numbering.reserve(scope, number); // إذا كتب رقماً أكبر من آخر رقم، يستمر الاقتراح بعده
     resetForm();
     navigate("page-payment-report"); // الرجوع إلى الكشف
@@ -469,12 +471,14 @@ function save() {
   // مستند جديد
   docs.push({ id: Date.now(), ...data, createdAt: new Date().toISOString() });
   saveRows(STORE_KEY, scope, docs);
+  if (andPrint) printVoucher('payment', data);
   numbering.reserve(scope, number); // الرقم الأقل من آخر رقم لا يغيّر الاقتراح، والأكبر يرفعه
   resetForm();
   showToast(`تم حفظ مستند الصرف رقم ${number}`, "success");
 }
 
-$(".btn-save", el).addEventListener("click", save);
+$(".btn-save", el).addEventListener("click", () => save(false))
+$(".btn-save-print", el).addEventListener("click", () => save(true));
 $(".btn-new", el).addEventListener("click", () => {
   const wasEditing = editingId !== null;
   resetForm();

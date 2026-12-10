@@ -1,12 +1,8 @@
 // journal.js - صفحة مستند قيد يومية
-import {
-  state,
-  DEPARTMENTS,
-  ENTRY_TYPES,
-  OPENING_TYPE,
-} from "../../core/state.js";
-import { fillCurrencySelect, fillTypeSelect } from "../../core/lists.js";
-import { signersHTML, createSigners } from "../../core/signers.js";
+import { state, DEPARTMENTS, ENTRY_TYPES, OPENING_TYPE } from '../../core/state.js'
+import { printVoucher } from "../../core/voucherPrint.js"
+import { fillCurrencySelect, fillTypeSelect } from '../../core/lists.js'
+import { signersHTML, createSigners } from '../../core/signers.js'
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin, compareNumbers } from "../../core/utils.js";
 import { todayISO } from "../../core/dates.js";
@@ -20,7 +16,7 @@ const ACCOUNTS_STORE = "accounts"; // الدليل المحاسبي (مشترك 
 const COSTCENTERS_STORE = "costcenters"; // مراكز التكلفة (لكل قسم + "الكل")
 
 // الأنواع والقيد الافتتاحي معرَّفة في state.js (والأنواع تُضاف من «إضافات ← نوع قيد جديد»)
-export { ENTRY_TYPES, OPENING_TYPE };
+export { ENTRY_TYPES, OPENING_TYPE }
 
 // ترقيم المستندات: يقترح الرقم التالي ويمكن تغييره، والمحذوف لا يُقترح مجدداً
 export const numbering = createNumbering({
@@ -109,6 +105,7 @@ el.innerHTML = `
 
   <div class="voucher-actions">
     <button class="btn btn-primary btn-save" type="button">حفظ المستند</button>
+    <button class="btn btn-primary btn-save-print" type="button">حفظ وطباعة</button>
     <button class="btn btn-light btn-new" type="button">مستند جديد</button>
   </div>
   <p class="form-error error"></p>
@@ -130,178 +127,152 @@ $(".host-date", el).appendChild(docDate.el);
 $(".host-bond-date", el).appendChild(bondDate.el);
 
 // قائمتا النوع والعملة: تُؤخذان من «إضافات»
-const typeSelect = $(".f-type", el);
-const autoClose = $(".f-auto-close", el);
-const currencySelect = $(".f-currency", el);
-const signers = createSigners(el);
-fillTypeSelect(typeSelect);
-fillCurrencySelect(currencySelect);
-window.addEventListener("settings-changed", () => {
-  fillTypeSelect(typeSelect);
-  fillCurrencySelect(currencySelect);
-});
+const typeSelect = $('.f-type', el)
+const autoClose = $('.f-auto-close', el)
+const currencySelect = $('.f-currency', el)
+const signers = createSigners(el)
+fillTypeSelect(typeSelect)
+fillCurrencySelect(currencySelect)
+window.addEventListener('settings-changed', () => {
+  fillTypeSelect(typeSelect)
+  fillCurrencySelect(currencySelect)
+})
 
 /* ================== رقم المستند ================== */
 const numberInput = $(".f-number", el);
 
 // المستند رقم 1 هو القيد الافتتاحي: نوعه «قيد افتتاحي» (بأي تاريخ)
 function applyOpeningRule() {
-  const isOpening = parseInt(numberInput.value, 10) === 1;
+  const isOpening = parseInt(numberInput.value, 10) === 1
 
-  if (isOpening) typeSelect.value = OPENING_TYPE;
+  if (isOpening) typeSelect.value = OPENING_TYPE
 
-  typeSelect.disabled = isOpening; // النوع مقفل ما دام الرقم 1
-  syncAutoClose();
-  $(".opening-badge", el).classList.toggle("hidden", !isOpening);
-  $(".opening-note", el).classList.toggle("hidden", !isOpening);
+  typeSelect.disabled = isOpening // النوع مقفل ما دام الرقم 1
+  syncAutoClose()
+  $('.opening-badge', el).classList.toggle('hidden', !isOpening)
+  $('.opening-note', el).classList.toggle('hidden', !isOpening)
 }
 
 /* ================== الغلق التلقائي (قيد غلق المصروفات) ================== */
 // أنواع قيود الغلق التي تدعم الغلق التلقائي: الحسابات التي تُجلب (بأول رقم) واسم ما يُغلق
 const CLOSE_RULES = {
-  "قيد غلق المصروفات": {
-    prefix: /^3/,
-    side: "credit",
-    label: "مصروفات (حسابات تبدأ بـ 3)",
-  },
-  "قيد غلق إيرادات": {
-    prefix: /^4/,
-    side: "debit",
-    label: "إيرادات (حسابات تبدأ بـ 4)",
-  },
-};
-const PAYMENT_STORE = "payment-vouchers"; // مستندات الصرف (نفس مفتاح payment.js)
-const EXPENSE_COUNTER_ACCOUNT = "2691"; // الحساب المقابل (مدين)
-const SKIPPED_TYPES = [
-  "قيد افتتاحي",
-  "قيد ختامي",
-  "قيد غلق المصروفات",
-  "قيد غلق إيرادات",
-  "قيد غلق النشاط التجاري",
-];
+  'قيد غلق المصروفات': { prefix: /^3/, side: 'credit', label: 'مصروفات (حسابات تبدأ بـ 3)' },
+  'قيد غلق إيرادات': { prefix: /^4/, side: 'debit', label: 'إيرادات (حسابات تبدأ بـ 4)' },
+}
+const PAYMENT_STORE = 'payment-vouchers' // مستندات الصرف (نفس مفتاح payment.js)
+const EXPENSE_COUNTER_ACCOUNT = '2691' // الحساب المقابل (مدين)
+const SKIPPED_TYPES = ['قيد افتتاحي', 'قيد ختامي', 'قيد غلق المصروفات', 'قيد غلق إيرادات', 'قيد غلق النشاط التجاري']
 
 // قفل الجدول بالكامل أثناء الغلق التلقائي (لا إضافة ولا حذف ولا تعديل)
 function setTableLocked(locked) {
-  const wrap = $(".lines-wrap", el);
-  wrap.style.pointerEvents = locked ? "none" : "";
-  wrap.style.opacity = locked ? "0.9" : "";
-  wrap
-    .querySelectorAll("input, select, button")
-    .forEach((node) => (node.disabled = locked));
-  $(".btn-add-line", el).disabled = locked;
-  if (!locked) tbody.querySelectorAll("tr").forEach(syncLock); // يعود قفل المدين/الدائن المعتاد
+  const wrap = $('.lines-wrap', el)
+  wrap.style.pointerEvents = locked ? 'none' : ''
+  wrap.style.opacity = locked ? '0.9' : ''
+  wrap.querySelectorAll('input, select, button').forEach((node) => (node.disabled = locked))
+  $('.btn-add-line', el).disabled = locked
+  if (!locked) tbody.querySelectorAll('tr').forEach(syncLock) // يعود قفل المدين/الدائن المعتاد
 }
 
 // الخيار يظهر فقط مع نوع «قيد غلق المصروفات»
 function syncAutoClose() {
-  const show = Boolean(CLOSE_RULES[typeSelect.value]);
-  $(".auto-close", el).classList.toggle("hidden", !show);
+  const show = Boolean(CLOSE_RULES[typeSelect.value])
+  $('.auto-close', el).classList.toggle('hidden', !show)
   if (!show && autoClose.checked) {
-    autoClose.checked = false;
-    setTableLocked(false);
+    autoClose.checked = false
+    setTableLocked(false)
   }
 }
 
 // مجموع صافي كل حساب مطابق لقاعدة النوع من 1/1 إلى 12/31 لسنة تاريخ المستند
 function collectClosing(year, rule) {
-  const sums = new Map(); // رقم الحساب -> { name, net } (net = مدين - دائن بالألف)
+  const sums = new Map() // رقم الحساب -> { name, net } (net = مدين - دائن بالألف)
   const add = (doc) => {
-    if (doc.cancelled || String(doc.date ?? "").slice(0, 4) !== year) return;
-    if (SKIPPED_TYPES.includes(doc.type)) return;
+    if (doc.cancelled || String(doc.date ?? '').slice(0, 4) !== year) return
+    if (SKIPPED_TYPES.includes(doc.type)) return
     for (const line of doc.lines ?? []) {
-      const number = String(line.accountNumber ?? "").trim();
-      if (!rule.prefix.test(number)) continue;
-      const row = sums.get(number) ?? { name: line.accountName ?? "", net: 0 };
-      row.net +=
-        Math.round((Number(line.debit) || 0) * 1000) -
-        Math.round((Number(line.credit) || 0) * 1000);
-      sums.set(number, row);
+      const number = String(line.accountNumber ?? '').trim()
+      if (!rule.prefix.test(number)) continue
+      const row = sums.get(number) ?? { name: line.accountName ?? '', net: 0 }
+      row.net += Math.round((Number(line.debit) || 0) * 1000) - Math.round((Number(line.credit) || 0) * 1000)
+      sums.set(number, row)
     }
-  };
-  loadVisible(PAYMENT_STORE, state.dept).forEach(add);
-  loadVisible(STORE_KEY, state.dept).forEach(add);
-  return [...sums.entries()]
-    .filter(([, row]) => row.net !== 0)
-    .sort((a, b) => compareNumbers(a[0], b[0]));
+  }
+  loadVisible(PAYMENT_STORE, state.dept).forEach(add)
+  loadVisible(STORE_KEY, state.dept).forEach(add)
+  return [...sums.entries()].filter(([, row]) => row.net !== 0).sort((a, b) => compareNumbers(a[0], b[0]))
 }
 
 function setLine(tr, number, debit, credit) {
-  $(".in-acc", tr).value = number;
+  $('.in-acc', tr).value = number
   // المبالغ بفاصلة الألف (1,234,567.5)
-  $(".in-debit", tr).value = debit ? fmtMilli(debit) : "";
-  $(".in-credit", tr).value = credit ? fmtMilli(credit) : "";
-  updateName(tr);
-  syncLock(tr);
+  $('.in-debit', tr).value = debit ? fmtMilli(debit) : ''
+  $('.in-credit', tr).value = credit ? fmtMilli(credit) : ''
+  updateName(tr)
+  syncLock(tr)
 }
 
 function applyAutoClose() {
-  const date = docDate.getValue();
+  const date = docDate.getValue()
   if (!date) {
-    autoClose.checked = false;
-    return showToast("اختر تاريخ المستند أولاً ليُحسب غلق تلك السنة", "warn");
+    autoClose.checked = false
+    return showToast('اختر تاريخ المستند أولاً ليُحسب غلق تلك السنة', 'warn')
   }
-  const year = String(date).slice(0, 4);
-  const rule = CLOSE_RULES[typeSelect.value];
-  const rows = collectClosing(year, rule);
+  const year = String(date).slice(0, 4)
+  const rule = CLOSE_RULES[typeSelect.value]
+  const rows = collectClosing(year, rule)
   if (!rows.length) {
-    autoClose.checked = false;
-    return showToast(`لا توجد ${rule.label} في سنة ${year}`, "warn");
+    autoClose.checked = false
+    return showToast(`لا توجد ${rule.label} في سنة ${year}`, 'warn')
   }
 
-  tbody.replaceChildren();
-  let debitTotal = 0;
-  let creditTotal = 0;
+  tbody.replaceChildren()
+  let debitTotal = 0
+  let creditTotal = 0
   for (const [number, row] of rows) {
     // كل حساب يوضع كاملاً في جهة النوع: إيرادات بالمدين، مصروفات بالدائن
-    const amount = Math.abs(row.net);
-    const toDebit = rule.side === "debit";
-    if (toDebit) debitTotal += amount;
-    else creditTotal += amount;
-    setLine(addLine(), number, toDebit ? amount : 0, toDebit ? 0 : amount);
+    const amount = Math.abs(row.net)
+    const toDebit = rule.side === 'debit'
+    if (toDebit) debitTotal += amount
+    else creditTotal += amount
+    setLine(addLine(), number, toDebit ? amount : 0, toDebit ? 0 : amount)
   }
 
   // السطر الأخير: الدليل 2691 في الجهة المقابلة بمجموع المبالغ ليتوازن المستند
-  const diff = creditTotal - debitTotal;
-  setLine(
-    addLine(),
-    EXPENSE_COUNTER_ACCOUNT,
-    diff > 0 ? diff : 0,
-    diff < 0 ? -diff : 0,
-  );
-  updateTotals();
-  setTableLocked(true);
-  showToast(`تم جلب بيانات سنة ${year}: ${rows.length} حساب`, "success");
+  const diff = creditTotal - debitTotal
+  setLine(addLine(), EXPENSE_COUNTER_ACCOUNT, diff > 0 ? diff : 0, diff < 0 ? -diff : 0)
+  updateTotals()
+  setTableLocked(true)
+  showToast(`تم جلب بيانات سنة ${year}: ${rows.length} حساب`, 'success')
 }
 
-autoClose.addEventListener("change", () => {
-  if (autoClose.checked) return applyAutoClose();
+autoClose.addEventListener('change', () => {
+  if (autoClose.checked) return applyAutoClose()
   // إلغاء الخيار: يُفتح الجدول ويعود إلى سطرين فارغين
-  setTableLocked(false);
-  tbody.replaceChildren();
-  addLine();
-  addLine();
-  updateTotals();
-});
+  setTableLocked(false)
+  tbody.replaceChildren()
+  addLine()
+  addLine()
+  updateTotals()
+})
 // تغيير النوع بيد المستخدم: تُحذف كل البيانات المدخلة (الجدول والبيانات الأعلى) ويبدأ من جديد
 // (يبقى رقم المستند وتاريخه والعملة)
-typeSelect.addEventListener("change", () => {
-  autoClose.checked = false;
-  setTableLocked(false);
+typeSelect.addEventListener('change', () => {
+  autoClose.checked = false
+  setTableLocked(false)
 
-  for (const cls of [".f-bond-number", ".f-journal", ".f-statement"])
-    $(cls, el).value = "";
-  bondDate.setValue("");
-  signers.clear();
-  $(".f-cancelled", el).checked = false;
+  for (const cls of ['.f-bond-number', '.f-journal', '.f-statement']) $(cls, el).value = ''
+  bondDate.setValue('')
+  signers.clear()
+  $('.f-cancelled', el).checked = false
 
-  tbody.replaceChildren();
-  addLine();
-  addLine();
-  updateTotals();
-  message("", "");
+  tbody.replaceChildren()
+  addLine()
+  addLine()
+  updateTotals()
+  message('', '')
 
-  syncAutoClose();
-});
+  syncAutoClose()
+})
 
 // أرقام فقط (الأرقام العربية تتحول إلى لاتينية)
 numberInput.addEventListener("input", () => {
@@ -480,16 +451,20 @@ function resetForm() {
   numberTouched = false;
   setEditMode(null);
 
-  for (const cls of [".f-bond-number", ".f-journal", ".f-statement"]) {
+  for (const cls of [
+    ".f-bond-number",
+    ".f-journal",
+    ".f-statement",
+  ]) {
     $(cls, el).value = "";
   }
   numberInput.value = numbering.next(state.dept); // الرقم المقترح، ويمكن تعديله
-  fillTypeSelect(typeSelect, ENTRY_TYPES[0]);
+  fillTypeSelect(typeSelect, ENTRY_TYPES[0])
   docDate.setValue(todayISO());
   bondDate.setValue("");
-  fillCurrencySelect(currencySelect, "");
+  fillCurrencySelect(currencySelect, '')
   $(".f-cancelled", el).checked = false;
-  signers.clear();
+  signers.clear()
   applyOpeningRule(); // أول مستند (رقم 1) يصبح قيداً افتتاحياً بتاريخ 1/1
 
   tbody.replaceChildren();
@@ -511,12 +486,12 @@ function loadForEdit(doc) {
   formDept = state.dept;
   setEditMode(doc);
 
-  fillTypeSelect(typeSelect, doc.type ?? ENTRY_TYPES[0]);
+  fillTypeSelect(typeSelect, doc.type ?? ENTRY_TYPES[0])
   numberInput.value = doc.number;
   docDate.setValue(doc.date);
   $(".f-bond-number", el).value = doc.bondNumber ?? "";
   bondDate.setValue(doc.bondDate ?? "");
-  fillCurrencySelect(currencySelect, doc.currency ?? "");
+  fillCurrencySelect(currencySelect, doc.currency ?? '')
   $(".f-journal", el).value = doc.journalNumber ?? "";
   signers.set(doc.signers);
   $(".f-statement", el).value = doc.statement ?? "";
@@ -552,7 +527,7 @@ function loadForEdit(doc) {
 }
 
 /* ================== الحفظ ================== */
-function save() {
+function save(andPrint = false) {
   const isNew = editingId === null;
   const date = docDate.getValue();
   const cancelled = $(".f-cancelled", el).checked;
@@ -575,7 +550,7 @@ function save() {
 
   // المستند رقم 1 هو القيد الافتتاحي: نوعه «قيد افتتاحي» (والتاريخ حر)
   if (n === 1 && type !== OPENING_TYPE) {
-    return message("error", "المستند رقم 1 يجب أن يكون من نوع «قيد افتتاحي»");
+    return message('error', 'المستند رقم 1 يجب أن يكون من نوع «قيد افتتاحي»')
   }
 
   // المستند الجديد يُحفظ في القسم المختار حالياً (وإذا كان "الكل" يظهر في كل الأقسام)
@@ -691,6 +666,7 @@ function save() {
       updatedAt: new Date().toISOString(),
     };
     saveRows(STORE_KEY, scope, docs);
+    if (andPrint) printVoucher('journal', data);
     numbering.reserve(scope, number);
     resetForm();
     navigate("page-journal-report"); // الرجوع إلى الكشف
@@ -701,6 +677,7 @@ function save() {
   // مستند جديد
   docs.push({ id: Date.now(), ...data, createdAt: new Date().toISOString() });
   saveRows(STORE_KEY, scope, docs);
+  if (andPrint) printVoucher('journal', data);
   numbering.reserve(scope, number);
   resetForm();
   showToast(
@@ -711,7 +688,8 @@ function save() {
   );
 }
 
-$(".btn-save", el).addEventListener("click", save);
+$(".btn-save", el).addEventListener("click", () => save(false))
+$(".btn-save-print", el).addEventListener("click", () => save(true));
 $(".btn-new", el).addEventListener("click", () => {
   const wasEditing = editingId !== null;
   resetForm();

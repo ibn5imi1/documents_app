@@ -59,6 +59,7 @@ src/
 │   ├── signers.js           ←  ( حقول المناصب)
 │   ├── printDesigner.js     ←  ( تصميم الطباعة )
 │   ├── homeSplash.js        ←  (الصفحة الاولى البيضاء)
+│   ├── voucherPrint.js      ←  (حفظ و طباعة)
 │   └── confirm.js           ← (نافذة تأكيد الحذف)
 └── pages/
 │    ├── documents/           ← مجلد قائمة "مستندات"
