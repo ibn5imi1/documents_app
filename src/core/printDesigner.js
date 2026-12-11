@@ -412,7 +412,8 @@ function buildDesigner(source) {
   overlay.dir = 'rtl'
   overlay.innerHTML = `
     <div class="pd-top">
-      <div class="pd-row">
+      <div class="pd-row pd-row-main">
+        <div class="pd-row pd-row-fields">
         <strong class="pd-title">مصمم الطباعة</strong>
         <label class="pd-f">التصميم <select class="pd-tpl"></select></label>
         <label class="pd-f">اسم التصميم <input class="pd-name" type="text" autocomplete="off" /></label>
@@ -420,10 +421,13 @@ function buildDesigner(source) {
         <button class="btn btn-light pd-saveas" type="button">حفظ كتصميم جديد</button>
         <button class="btn btn-light pd-del" type="button">حذف التصميم</button>
         <span class="pd-dirty"></span>
-        <span class="pd-spacer"></span>
-        <button class="btn btn-light pd-mode" type="button">معاينة</button>
-        <button class="btn btn-primary pd-print" type="button">طباعة</button>
-        <button class="btn btn-light pd-close" type="button">إغلاق</button>
+        </div>
+        <!-- أزرار المعاينة والطباعة والإغلاق: ثابتة في أعلى اليسار بكل أحجام الشاشات -->
+        <div class="pd-top-actions">
+          <button class="btn btn-light pd-mode" type="button">معاينة</button>
+          <button class="btn btn-primary pd-print" type="button">طباعة</button>
+          <button class="btn btn-light pd-close" type="button">إغلاق</button>
+        </div>
       </div>
       <div class="pd-row">
         <label class="pd-f">الورق
