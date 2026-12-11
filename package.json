@@ -1,6 +1,6 @@
 {
   "name": "documents_app",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,7 +25,7 @@
   "main": "electron/main.js",
   "build": {
     "appId": "com.ibn5imi1.documentsapp",
-    "productName": "Documents App",
+    "productName": "DOCS FLOW",
     "directories": {
       "output": "release"
     },
@@ -40,7 +40,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}.${ext}"
     },
     "mac": {
       "target": "dmg"
