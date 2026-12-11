@@ -34,3 +34,40 @@
   font-weight: 600;
   color: var(--primary);
 }
+
+/* رابط «نسيت كلمة المرور؟» */
+.login-link {
+  align-self: center;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--primary);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* رسالة نجاح إرجاع الدخول في مكان رسالة الخطأ */
+#login-error.ok {
+  color: #1e7e34;
+}
+
+/* نافذة «نسيت كلمة المرور؟» */
+.forgot-dialog {
+  width: 420px;
+}
+
+.forgot-dialog p {
+  line-height: 1.8;
+  margin-bottom: 8px;
+}
+
+.forgot-hint {
+  color: #6b7785;
+  font-size: 13px;
+}
+
+.forgot-dialog .error:empty {
+  display: none;
+}

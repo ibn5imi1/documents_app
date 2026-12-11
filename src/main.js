@@ -29,6 +29,7 @@ import addPosition from "./pages/settings/positions.js";
 import appSettings from "./pages/settings/appSettings.js"; // صفحة الإعدادات
 import { checkLogin, getOrgProfile } from "./core/appProfile.js";
 import { attachPrintButtons } from "./core/printDesigner.js";
+import "./core/forgotPassword.js"; // «نسيت كلمة المرور؟» في شاشة الدخول
 
 const PAGES = [
   accounts,
@@ -151,6 +152,7 @@ $("#login-form").addEventListener("submit", async (e) => {
   const password = $("#password").value;
 
   const user = await checkLogin(username, password);
+  $("#login-error").classList.remove("ok");
   if (!user) {
     $("#login-error").textContent = "اسم المستخدم أو كلمة المرور غير صحيحة";
     return;

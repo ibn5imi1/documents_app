@@ -121,3 +121,10 @@ export async function changeAccount({
   ]);
   return { ok: true, account: { username: cleanUser, name: cleanName } };
 }
+
+// «نسيت كلمة المرور»: يرجع الدخول إلى الحساب الافتراضي (admin / admin)
+// بقية البيانات لا تتغير
+export function resetAccountToDefault() {
+  saveRows(USERS_STORE, "all", []);
+  return { username: DEFAULT_USER.username, password: DEFAULT_USER.password };
+}
