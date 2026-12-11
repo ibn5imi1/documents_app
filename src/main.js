@@ -25,7 +25,7 @@ import monthlyBalances from "./pages/balance/monthlyBalances.js";
 import monthlyTotals from "./pages/balance/monthlyTotals.js";
 import trialAnnualBefore from "./pages/balance/annualBeforeClosing.js";
 import trialAnnualAfter from "./pages/balance/annualAfterClosing.js";
-import addPosition from './pages/settings/positions.js'
+import addPosition from "./pages/settings/positions.js";
 import appSettings from "./pages/settings/appSettings.js"; // صفحة الإعدادات
 import { checkLogin, getOrgProfile } from "./core/appProfile.js";
 import { attachPrintButtons } from "./core/printDesigner.js";
@@ -80,8 +80,12 @@ function showScreen(id) {
 function showPage(id) {
   document.querySelectorAll(".page").forEach((p) => p.classList.add("hidden"));
   document.getElementById(id).classList.remove("hidden");
-  if (id === 'page-home') renderHome(document.getElementById('page-home'))
+  if (id === "page-home") renderHome(document.getElementById("page-home"));
   document.body.classList.toggle("is-home", id === "page-home");
+  // تمييز الصفحة المفتوحة في القائمة الجانبية
+  document
+    .querySelectorAll("#sidebar [data-page]")
+    .forEach((el) => el.classList.toggle("active", el.dataset.page === id));
   currentPageId = id;
   pageMap[id]?.render();
 }
@@ -122,7 +126,7 @@ window.addEventListener("settings-changed", () => {
 });
 
 /* ================== شعار واسم المؤسسة ================== */
-// يظهران في النافبار وشاشة الدخول، ويتحدثان عند الحفظ من صفحة الإعدادات
+// يظهران في الشريط العلوي وشاشة الدخول، ويتحدثان عند الحفظ من صفحة الإعدادات
 function applyBrand() {
   const { orgName, logo } = getOrgProfile();
   document.querySelectorAll(".nav-brand, .login-brand").forEach((box) => {

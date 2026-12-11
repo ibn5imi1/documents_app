@@ -37,10 +37,55 @@
 
       <!-- الواجهة الرئيسية -->
       <div id="main-layout" class="screen hidden">
-        <nav class="navbar">
+        <!-- الشريط العلوي: زر القائمة الجانبية + الشعار، والقسم + الخروج -->
+        <header class="navbar">
+          <div class="nav-start">
+            <button
+              id="btn-sidebar"
+              class="sidebar-toggle"
+              type="button"
+              aria-label="فتح القائمة"
+              aria-controls="sidebar"
+              aria-expanded="false"
+            >
+              <span></span><span></span><span></span>
+            </button>
+            <!-- شعار واسم المؤسسة (من صفحة الإعدادات) -->
+            <div class="nav-brand hidden">
+              <img class="org-logo hidden" alt="" />
+              <span class="org-name"></span>
+            </div>
+          </div>
+
+          <div class="nav-tools">
+            <label for="dept-select">القسم:</label>
+            <select id="dept-select"></select>
+            <button id="btn-logout" class="btn btn-light" type="button">
+              خروج
+            </button>
+          </div>
+        </header>
+
+        <!-- خلفية معتمة: الضغط عليها (أي خارج القائمة) يغلق القائمة الجانبية -->
+        <div class="sidebar-backdrop"></div>
+
+        <!-- القائمة الجانبية (تفتح من اليمين) -->
+        <nav id="sidebar" class="sidebar" aria-hidden="true">
+          <div class="sidebar-head">
+            <span class="sidebar-title">القائمة</span>
+            <button
+              id="btn-sidebar-close"
+              class="sidebar-close"
+              type="button"
+              aria-label="إغلاق القائمة"
+            >
+              ✕
+            </button>
+          </div>
+
           <ul class="nav-list">
             <li class="nav-item">
-              <span class="nav-link">الدليل ▾</span>
+              <span class="nav-link">الدليل</span>
               <ul class="dropdown">
                 <li data-page="page-accounts">الدليل المحاسبي</li>
                 <li data-page="page-costcenters">مراكز التكلفة</li>
@@ -48,7 +93,7 @@
             </li>
 
             <li class="nav-item">
-              <span class="nav-link">مستندات ▾</span>
+              <span class="nav-link">مستندات</span>
               <ul class="dropdown">
                 <li data-page="page-payment">مستند صرف</li>
                 <li data-page="page-journal">مستند قيد</li>
@@ -57,7 +102,7 @@
             </li>
 
             <li class="nav-item">
-              <span class="nav-link">كشوفات ▾</span>
+              <span class="nav-link">كشوفات</span>
               <ul class="dropdown">
                 <li data-page="page-payment-report">كشف مستندات صرف</li>
                 <li data-page="page-journal-report">كشف مستند قيد</li>
@@ -66,16 +111,16 @@
             </li>
 
             <li class="nav-item">
-              <span class="nav-link">التقارير ▾</span>
+              <span class="nav-link">التقارير</span>
               <ul class="dropdown">
                 <li data-page="page-general-journal">سجل اليومية العامة</li>
                 <li data-page="page-general-ledger">سجل الأستاذ العام</li>
 
                 <li class="has-sub">
-                  الميزان
+                  <span class="sub-label">الميزان</span>
                   <ul class="sub">
                     <li class="has-sub">
-                      ميزان المراجعة الشهري
+                      <span class="sub-label">ميزان المراجعة الشهري</span>
                       <ul class="sub">
                         <li data-page="page-tb-monthly-balances">
                           ميزان المراجعة الشهري (بالأرصدة)
@@ -97,7 +142,7 @@
             </li>
 
             <li class="nav-item">
-              <span class="nav-link">إضافات ▾</span>
+              <span class="nav-link">إضافات</span>
               <ul class="dropdown">
                 <li data-page="page-add-currency">عملة جديدة</li>
                 <li data-page="page-add-department">قسم جديد</li>
@@ -112,19 +157,6 @@
               >
             </li>
           </ul>
-
-          <div class="nav-tools">
-            <!-- شعار واسم المؤسسة (من صفحة الإعدادات) -->
-            <div class="nav-brand hidden">
-              <img class="org-logo hidden" alt="" />
-              <span class="org-name"></span>
-            </div>
-            <label for="dept-select">القسم:</label>
-            <select id="dept-select"></select>
-            <button id="btn-logout" class="btn btn-light" type="button">
-              خروج
-            </button>
-          </div>
         </nav>
 
         <main id="content">

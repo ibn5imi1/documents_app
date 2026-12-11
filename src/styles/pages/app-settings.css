@@ -1,208 +1,213 @@
 /* ===== صفحة الإعدادات (المؤسسة / الحساب / النسخ الاحتياطي) ===== */
 .as-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .as-card {
-    background: #fff;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .as-card.as-wide {
-    grid-column: 1 / -1;
+  grid-column: 1 / -1;
 }
 
 .as-card h3 {
-    color: var(--primary);
-    font-size: 18px;
+  color: var(--primary);
+  font-size: 18px;
 }
 
 .as-card .filter-hint {
-    margin: 0;
+  margin: 0;
 }
 
-.as-card>.btn {
-    align-self: flex-start;
-    margin-top: auto;
+.as-card > .btn {
+  align-self: flex-start;
+  margin-top: auto;
 }
 
 .as-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 14px;
-    font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .as-error:empty {
-    display: none;
+  display: none;
 }
 
 /* الشعار */
 .as-logo-row {
-    display: flex;
-    align-items: center;
-    gap: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
 .as-logo-box {
-    width: 120px;
-    height: 120px;
-    border: 1px dashed var(--border);
-    border-radius: 10px;
-    background: #f8fafc;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    flex-shrink: 0;
+  width: 120px;
+  height: 120px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .as-logo-box img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 .as-logo-empty {
-    color: #8a96a3;
-    font-size: 13px;
-    font-style: normal;
+  color: #8a96a3;
+  font-size: 13px;
+  font-style: normal;
 }
 
 .as-logo-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* النسخ الاحتياطي */
 .as-backup-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .as-backup-item {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
 }
 
 .as-backup-item span {
-    color: #5b6774;
-    font-size: 14px;
-    line-height: 1.7;
+  color: #5b6774;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 .as-backup-item .btn {
-    align-self: flex-start;
-    margin-top: auto;
+  align-self: flex-start;
+  margin-top: auto;
 }
 
 /* نافذة اختيار طريقة الاستيراد */
 .as-import-dialog {
-    width: 460px;
+  width: 460px;
 }
 
 .as-import-dialog p {
-    line-height: 1.7;
-    margin-bottom: 8px;
+  line-height: 1.7;
+  margin-bottom: 8px;
 }
 
 .as-choice {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 6px 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 10px;
 }
 
 .as-hint {
-    color: #6b7785;
-    font-size: 13px;
+  color: #6b7785;
+  font-size: 13px;
 }
 
 @media (max-width: 900px) {
-
-    .as-grid,
-    .as-backup-row {
-        grid-template-columns: 1fr;
-    }
+  .as-grid,
+  .as-backup-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ===== شعار واسم المؤسسة في النافبار وشاشة الدخول ===== */
 .nav-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: 10px;
-    padding-left: 14px;
-    border-left: 1px solid rgba(255, 255, 255, 0.25);
-    font-weight: 700;
-    white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .nav-brand img {
-    height: 34px;
-    max-width: 80px;
-    object-fit: contain;
-    background: #fff;
-    border-radius: 6px;
-    padding: 2px;
+  height: 34px;
+  max-width: 80px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 6px;
+  padding: 2px;
 }
 
 .login-brand {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 .login-brand img {
-    max-height: 90px;
-    max-width: 200px;
-    object-fit: contain;
+  max-height: 90px;
+  max-width: 200px;
+  object-fit: contain;
 }
 
 .login-brand .org-name {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--primary);
-    text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary);
+  text-align: center;
 }
 
 /* خيار حماية النسخة بكلمة سر */
 .as-check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .as-check input {
-    width: auto;
+  width: auto;
 }
 
 .as-lock-fields,
 .as-unlock {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .as-lock-fields .as-hint {
-    font-style: normal;
+  font-style: normal;
+}
+/* عدّاد أحرف اسم المؤسسة */
+.as-org-count {
+  color: #8a96a3;
+  font-weight: 400;
+  font-size: 12px;
 }
