@@ -161,16 +161,26 @@ export async function exportToExcel({
       /[\\/:*?"<>|]/g,
       "-",
     );
+    const name = `${safe} ${stamp}.xlsx`;
+
+    // داخل برنامج سطح المكتب: نحفظ الملف مباشرة (بدون تحذير "طريقة العرض المحمية" في Excel)
+    if (window.desktopApp?.saveFile) {
+      const savedPath = await window.desktopApp.saveFile(name, buffer);
+      if (savedPath) showToast(`تم حفظ الملف: ${savedPath}`, "success");
+      return;
+    }
+
+    // في المتصفح (الموقع): تنزيل عادي
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${safe} ${stamp}.xlsx`;
+    link.download = name;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
 
-    showToast(`تم تصدير الملف: ${link.download}`, "success");
+    showToast(`تم تصدير الملف: ${name}`, "success");
   } catch (error) {
     console.error(error);
     showToast(`تعذّر التصدير: ${error.message}`, "delete");
