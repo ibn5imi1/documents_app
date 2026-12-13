@@ -10,12 +10,12 @@
     <div id="app">
       <!-- شاشة تسجيل الدخول -->
       <section id="screen-login" class="screen login-screen">
+        <!-- شعار واسم المؤسسة فوق صندوق الدخول (على خلفية الصفحة حتى يبقى الشعار المفرغ شفافاً) -->
+        <div class="login-brand hidden">
+          <img class="org-logo hidden" alt="" />
+          <p class="org-name"></p>
+        </div>
         <form id="login-form" class="login-box">
-          <!-- شعار واسم المؤسسة (من صفحة الإعدادات) -->
-          <div class="login-brand hidden">
-            <img class="org-logo hidden" alt="" />
-            <p class="org-name"></p>
-          </div>
           <h1>تسجيل الدخول</h1>
           <input
             id="username"
@@ -105,11 +105,11 @@
             </li>
 
             <li class="nav-item">
-              <span class="nav-link">كشوفات</span>
+              <span class="nav-link">بحث</span>
               <ul class="dropdown">
-                <li data-page="page-payment-report">كشف مستندات صرف</li>
-                <li data-page="page-journal-report">كشف مستند قيد</li>
-                <li data-page="page-receipt-report">كشف وصل قبض</li>
+                <li data-page="page-payment-report">بحث مستندات الصرف</li>
+                <li data-page="page-journal-report">بحث مستند قيد</li>
+                <li data-page="page-receipt-report">بحث وصل قبض</li>
               </ul>
             </li>
 

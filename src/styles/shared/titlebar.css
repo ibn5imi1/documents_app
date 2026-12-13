@@ -1,0 +1,133 @@
+/* ===== شريط عنوان البرنامج (نسخة سطح المكتب) بشكل Google Chrome ===== */
+:root {
+  --titlebar-h: 0px;
+}
+
+html.has-titlebar {
+  --titlebar-h: 34px;
+}
+
+.app-titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--titlebar-h);
+  z-index: 2147483000; /* فوق كل شيء حتى تبقى الأزرار متاحة دائماً */
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  background: var(--primary-dark);
+  color: #fff;
+  user-select: none;
+  /* الضغط والسحب على الشريط يحرّك النافذة، والنقر المزدوج يكبّرها */
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* الشعار + اسم البرنامج */
+.tb-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-width: 0;
+}
+
+.tb-brand img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.tb-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+/* أزرار النافذة: ثلاثة أزرار عريضة بأيقونات رفيعة مثل كروم */
+.tb-controls {
+  display: flex;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.tb-btn {
+  width: 46px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: #fff;
+  cursor: default;
+  transition: background-color 0.12s ease;
+}
+
+.tb-btn svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  shape-rendering: geometricPrecision;
+}
+
+.tb-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tb-btn:active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* زر الإغلاق يصبح أحمر عند المرور عليه (مثل كروم وويندوز) */
+.tb-btn.tb-close:hover {
+  background: #e81123;
+}
+
+.tb-btn.tb-close:active {
+  background: #f1707a;
+}
+
+.tb-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* ===== إنزال باقي الواجهة تحت الشريط ===== */
+html.has-titlebar body {
+  padding-top: var(--titlebar-h);
+}
+
+html.has-titlebar .navbar {
+  top: var(--titlebar-h);
+}
+
+html.has-titlebar .sidebar,
+html.has-titlebar .sidebar-backdrop,
+html.has-titlebar .pd-overlay,
+html.has-titlebar #save-error {
+  top: var(--titlebar-h) !important;
+}
+
+html.has-titlebar .login-screen {
+  min-height: calc(100vh - var(--titlebar-h));
+}
+
+/* الشريط لا يظهر في الطباعة */
+@media print {
+  .app-titlebar {
+    display: none !important;
+  }
+
+  html.has-titlebar body {
+    padding-top: 0 !important;
+  }
+}

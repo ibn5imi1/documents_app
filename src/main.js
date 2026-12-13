@@ -1,4 +1,5 @@
 import "./style.css";
+import "./core/titleBar.js"; // شريط عنوان البرنامج بشكل كروم (نسخة سطح المكتب فقط)
 import { state, DEPARTMENTS } from "./core/state.js";
 import { $ } from "./core/utils.js";
 import { setNavigator } from "./core/nav.js";

@@ -18,7 +18,6 @@ import {
   saveOrgProfile,
   readLogo,
   getAccount,
-  ORG_NAME_MAX,
   changeAccount,
 } from "../../core/appProfile.js";
 
@@ -37,8 +36,8 @@ el.innerHTML = `
       <h3>بيانات المؤسسة</h3>
       <p class="filter-hint">الاسم والشعار يظهران في أعلى البرنامج وفي شاشة الدخول. ويمكن كتابة {المؤسسة} في تصميم الطباعة.</p>
 
-      <label class="as-field"><span>اسم المؤسسة <small class="as-org-count"></small></span>
-        <input class="as-org-name" type="text" autocomplete="off" maxlength="${ORG_NAME_MAX}" placeholder="مثال: شركة النور" /></label>
+      <label class="as-field"><span>اسم المؤسسة</span>
+        <input class="as-org-name" type="text" autocomplete="off" placeholder="مثال: شركة النور" /></label>
 
       <div class="as-field"><span>الشعار (لوكو)</span>
         <div class="as-logo-row">
@@ -164,16 +163,6 @@ logoFile.addEventListener("change", async () => {
     );
   }
 });
-
-// عدّاد الأحرف: لا يتجاوز الاسم ${ORG_NAME_MAX} حرفاً أو رمزاً
-function updateOrgCount() {
-  const chars = [...orgName.value];
-  if (chars.length > ORG_NAME_MAX)
-    orgName.value = chars.slice(0, ORG_NAME_MAX).join("");
-  $(".as-org-count", el).textContent =
-    `(${[...orgName.value].length} / ${ORG_NAME_MAX})`;
-}
-orgName.addEventListener("input", updateOrgCount);
 
 $(".as-org-save", el).addEventListener("click", () => {
   saveOrgProfile({ orgName: orgName.value, logo });
@@ -405,7 +394,6 @@ el.querySelectorAll(".as-cancel").forEach((btn) =>
 function fillForms() {
   const profile = getOrgProfile();
   orgName.value = profile.orgName;
-  updateOrgCount();
   showLogo(profile.logo);
 
   const account = getAccount();

@@ -6,4 +6,15 @@ contextBridge.exposeInMainWorld("desktopApp", {
   // يفتح نافذة "حفظ باسم" ويكتب الملف، ويرجع مسار الحفظ (أو null عند الإلغاء)
   saveFile: (fileName, data) =>
     ipcRenderer.invoke("save-file", { fileName, data }),
+
+  // التحكم بالنافذة من شريط العنوان المخصص
+  window: {
+    minimize: () => ipcRenderer.send("window-control", "minimize"),
+    toggleMaximize: () => ipcRenderer.send("window-control", "toggle-maximize"),
+    close: () => ipcRenderer.send("window-control", "close"),
+    isMaximized: () => ipcRenderer.invoke("window-is-maximized"),
+    // يستدعي الدالة كلما تكبّرت النافذة أو رجعت لحجمها
+    onStateChange: (cb) =>
+      ipcRenderer.on("window-state", (_e, state) => cb(state)),
+  },
 });

@@ -2,8 +2,19 @@
 .login-screen {
   min-height: 100vh;
   display: flex;
+  flex-direction: column; /* الشعار فوق صندوق الدخول */
   align-items: center;
   justify-content: center;
+  gap: 18px;
+}
+
+/* الشعار خارج الصندوق الأبيض وبدون أي خلفية */
+.login-screen .login-brand img {
+  background: transparent;
+}
+
+.login-screen .login-brand.hidden {
+  display: none;
 }
 
 .login-box {

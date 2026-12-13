@@ -1,5 +1,5 @@
 // generalLedger
-import { state, DEPARTMENTS } from "../../core/state.js";
+import { state, DEPARTMENTS, CLOSING_TYPES } from "../../core/state.js";
 import { loadRows, loadVisible } from "../../core/storage.js";
 import { $, compareNumbers } from "../../core/utils.js";
 import { showToast } from "../../core/toast.js";
@@ -8,6 +8,7 @@ import { createDateField } from "../../core/datePicker.js";
 import { createAccountPicker } from "../../core/accountPicker.js";
 import { createLoader, nextFrame } from "../../core/loader.js";
 import { exportToExcel } from "../../core/excelExport.js";
+import { openPrintDesignerWith } from "../../core/printDesigner.js";
 import { STORE_KEY as PAYMENT_STORE } from "../documents/payment.js";
 import {
   STORE_KEY as JOURNAL_STORE,
@@ -109,6 +110,7 @@ function makeBlock(account, entry) {
 
   // رصيد الحركة: الأكبر ناقص الأصغر (مدين - دائن، وإذا كان الدائن أكبر نعكس)
   const movement = totalDebit - totalCredit;
+  const final = entry.opening + movement;
   return {
     number: account.number,
     name: account.name,
@@ -118,7 +120,9 @@ function makeBlock(account, entry) {
     totalCredit,
     movement,
     // الرصيد النهائي = الرصيد الافتتاحي + رصيد الحركة بحسب الجهة
-    final: entry.opening + movement,
+    final,
+    // حساب مغلق: عليه قيد غلق (ختامي / غلق المصروفات / الإيرادات...) ورصيده النهائي صفر
+    closed: final === 0 && rows.some((row) => CLOSING_TYPES.includes(row.type)),
   };
 }
 
@@ -132,7 +136,22 @@ function mergeBlocks(blocks, root) {
   for (const block of blocks) {
     opening += block.opening;
     movement += block.movement;
-    if (!block.final) continue;
+
+    // حساب رصيده صفر (مغلق، أو تساوى مدينه ودائنه): يظهر بمدينه ودائنه كاملين
+    // (مع الرصيد الافتتاحي في جهته) فيكون رصيده 0، بدل أن يختفي من الكشف
+    if (!block.final) {
+      if (!block.rows.length && !block.opening) continue;
+      rows.push({
+        id: rows.length,
+        debit: block.totalDebit + Math.max(block.opening, 0),
+        credit: block.totalCredit + Math.max(-block.opening, 0),
+        number: "",
+        date: "",
+        type: block.closed ? "مغلق" : "رصيده 0",
+        details: `${block.number} - ${block.name}`,
+      });
+      continue;
+    }
     rows.push({
       id: rows.length,
       debit: block.final > 0 ? block.final : 0,
@@ -184,6 +203,7 @@ el.innerHTML = `
         <button class="btn btn-primary l-search" type="button">بحث</button>
         <button class="btn btn-light l-clear" type="button">مسح</button>
         <button class="btn btn-light l-export no-print" type="button">تصدير Excel</button>
+        <button class="btn btn-light l-print no-print" type="button">طباعة</button>
       </div>
     </div>
   </div>
@@ -351,7 +371,9 @@ async function appendBlock(block, from, to, id, heavy) {
   section.innerHTML = BLOCK_HTML;
   blocksBox.append(section);
 
-  $(".i-name", section).textContent = block.name;
+  $(".i-name", section).textContent = block.closed
+    ? `${block.name} (مغلق)`
+    : block.name;
   $(".i-number", section).textContent = block.number;
   $(".i-opening", section).textContent = balanceText(block.opening);
   $(".i-period", section).textContent =
@@ -586,6 +608,55 @@ function exportLedger() {
   });
 }
 
+/* ================== الطباعة ================== */
+// كل حساب جدول مستقل في مصمم الطباعة: أول سطر فيه بيانات الحساب، ثم الحركات، ثم المجموع والأرصدة
+function printLedger() {
+  if (!searched || !lastView?.blocks.length) {
+    return showError("اعرض الكشف أولاً (لا توجد بيانات للطباعة)");
+  }
+  const sections = [...blocksBox.querySelectorAll(".ledger-block")];
+  if (sections.length < lastView.blocks.length) {
+    return showError("انتظر حتى يكتمل تحميل الكشف ثم اطبع");
+  }
+
+  const { blocks, from, to, allMode } = lastView;
+  const tables = blocks.map((block, index) => {
+    const table = $(".ledger-table", sections[index]).cloneNode(true);
+    // علامة للطباعة: تلغي عروض الأعمدة العامة (العمود الثاني 180px...) فيتسع الجدول لورقة واحدة
+    table.dataset.print = "ledger";
+    // بيانات الحساب في أول الجدول: كل معلومة في سطر قصير مستقل
+    // (سطر طويل يوسّع الجدول، وسطر بعدة أسطر يكبّر ارتفاع كل الصفوف المتساوية)
+    const infoLines = [
+      `اسم الحساب: ${block.closed ? `${block.name} (مغلق)` : block.name}`,
+      `الدليل المحاسبي: ${block.number} — الرصيد الافتتاحي: ${balanceText(block.opening)}`,
+      block.childCount
+        ? `الأرصدة النهائية لـ ${block.rows.length} حساب (الحساب وما يتبعه)`
+        : `عدد الحركات: ${block.rows.length}`,
+    ];
+    const infoRows = infoLines.map((text) => {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.colSpan = 6;
+      th.textContent = text;
+      tr.append(th);
+      return tr;
+    });
+    table.tBodies[0].prepend(...infoRows);
+    return table;
+  });
+
+  openPrintDesignerWith({
+    title: `سجل الأستاذ العام / ${DEPARTMENTS[state.dept]}`,
+    notes: [
+      `الفترة: من ${formatDate(from)} إلى ${formatDate(to)}`,
+      ...(allMode
+        ? [`كشف جميع الحسابات — عدد الحسابات: ${blocks.length}`]
+        : []),
+    ],
+    tables,
+  });
+}
+
 function clearAll() {
   picker.clear();
   fromField.setValue("");
@@ -607,6 +678,7 @@ function clearAll() {
 $(".l-search", el).addEventListener("click", search);
 $(".l-clear", el).addEventListener("click", clearAll);
 $(".l-export", el).addEventListener("click", exportLedger);
+$(".l-print", el).addEventListener("click", printLedger);
 $(".l-all", el).addEventListener("change", (e) => setAllMode(e.target.checked));
 
 /* ================== واجهة الصفحة ================== */

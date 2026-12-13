@@ -8,21 +8,15 @@ const USERS_STORE = "app-users"; // [{ username, name, salt, hash }]
 const DEFAULT_USER = { username: "admin", password: "admin", name: "المدير" };
 
 /* ================== المؤسسة ================== */
-// أقصى طول لاسم المؤسسة (أحرف ورموز ومسافات)
-export const ORG_NAME_MAX = 25;
-const limit = (text) => [...String(text ?? "")].slice(0, ORG_NAME_MAX).join("");
-
 export function getOrgProfile() {
   const row = loadRows(PROFILE_STORE, "all")[0] ?? {};
-  return { orgName: limit(row.orgName), logo: row.logo ?? "" };
+  return { orgName: row.orgName ?? "", logo: row.logo ?? "" };
 }
 
 export function saveOrgProfile({ orgName, logo }) {
-  const clean = limit(
-    String(orgName ?? "")
-      .replace(/\s+/g, " ")
-      .trim(),
-  ).trim();
+  const clean = String(orgName ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
   saveRows(PROFILE_STORE, "all", [{ orgName: clean, logo: logo ?? "" }]);
   window.dispatchEvent(new Event("profile-changed"));
 }

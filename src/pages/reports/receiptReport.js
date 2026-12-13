@@ -1,6 +1,6 @@
 // receiptReport
 import { state, DEPARTMENTS } from "../../core/state.js";
-import { printVoucher } from '../../core/voucherPrint.js'
+import { printVoucher } from "../../core/voucherPrint.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin, normalize } from "../../core/utils.js";
 import { formatDate } from "../../core/dates.js";
@@ -16,10 +16,10 @@ const el = document.createElement("section");
 el.id = "page-receipt-report";
 el.className = "page hidden";
 el.innerHTML = `
-  <h2 class="page-title">كشف وصل قبض <span class="dept-badge"></span></h2>
+  <h2 class="page-title">بحث وصل قبض <span class="dept-badge"></span></h2>
 
   <div class="filter-box">
-    <label class="field"><span>الكشف بواسطة</span>
+    <label class="field"><span>البحث بواسطة</span>
       <select class="r-key">
         <option value="number">رقم الوصل</option>
         <option value="cheque">رقم الصك</option>
@@ -53,13 +53,13 @@ el.innerHTML = `
         <option value="cheque-desc">حسب رقم الصك تنازلي</option>
       </select></label>
     <div class="filter-actions">
-      <button class="btn btn-primary r-show" type="button">عرض</button>
+      <button class="btn btn-primary r-show" type="button">بحث</button>
       <button class="btn btn-light r-clear" type="button">مسح</button>
       <button class="btn btn-light r-export no-print" type="button">تصدير Excel</button>
     </div>
   </div>
   <p class="filter-hint">
-    التاريخ (من وإلى) إلزامي. عند الكشف برقم الوصل أو رقم الصك أو اسم المستفيد أو أمين الصندوق وكتابة قيمة يتم تجاهل التاريخ.
+    التاريخ (من وإلى) إلزامي. عند البحث برقم الوصل أو رقم الصك أو اسم المستفيد أو أمين الصندوق وكتابة قيمة يتم تجاهل التاريخ.
   </p>
   <p class="form-error error"></p>
 
@@ -121,8 +121,8 @@ let lastPeriod = ""; // نص الفترة في آخر كشف (للتصدير)
 /* ================== أدوات ================== */
 function showError(text) {
   // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
-  $('.form-error', el).textContent = ''
-  if (text) showToast(text, 'warn')
+  $(".form-error", el).textContent = "";
+  if (text) showToast(text, "warn");
 }
 
 function showEmpty(text) {
@@ -140,17 +140,19 @@ function cell(text, className) {
 
 // خلية التسلسل «ت»: تظهر دائماً وتتسع بحسب عدد خانات آخر رقم (--seq-w)
 function seqCell(n) {
-  const td = document.createElement('td')
-  td.className = 'c-seq'
-  td.style.cssText = 'display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap'
-  td.textContent = n
-  return td
+  const td = document.createElement("td");
+  td.className = "c-seq";
+  td.style.cssText =
+    "display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap";
+  td.textContent = n;
+  return td;
 }
 
 // IBAN: سطر واحد من اليسار إلى اليمين، بعرض يكفي الرقم كاملاً
 function ibanCell(text) {
   const td = cell(text, "c-iban");
-  td.style.cssText = "width:240px;min-width:240px;white-space:nowrap;direction:ltr;text-align:center;overflow:hidden;text-overflow:ellipsis";
+  td.style.cssText =
+    "width:240px;min-width:240px;white-space:nowrap;direction:ltr;text-align:center;overflow:hidden;text-overflow:ellipsis";
   if (text) td.title = text;
   return td;
 }
@@ -238,7 +240,7 @@ function search() {
   const isMethod = key === "method";
   const ignoreDates = !isMethod && value !== "";
 
-  // التاريخ إلزامي، إلا عند الكشف بقيمة (رقم وصل/صك أو اسم) فيُتجاهل
+  // التاريخ إلزامي، إلا عند البحث بقيمة (رقم وصل/صك أو اسم) فيُتجاهل
   if (!ignoreDates) {
     if (!from) return showError("اختر تاريخ البداية (من تاريخ)");
     if (!to) return showError("اختر تاريخ النهاية (إلى تاريخ)");
@@ -256,16 +258,22 @@ function search() {
       (d) => d.method === wanted && d.date >= from && d.date <= to,
     );
   } else if (value) {
-    if (key === 'receiver' || key === 'cashier') {
+    if (key === "receiver" || key === "cashier") {
       // المستفيد أو أمين الصندوق: يكفي أن يحتوي الاسم على النص
       // (بغض النظر عن الهمزات والتاء المربوطة)
-      const field = key === 'receiver' ? 'receiverName' : 'cashierName'
-      const term = normalize(value)
-      docs = docs.filter((d) => normalize(d[field] ?? '').includes(term))
+      const field = key === "receiver" ? "receiverName" : "cashierName";
+      const term = normalize(value);
+      docs = docs.filter((d) => normalize(d[field] ?? "").includes(term));
     } else {
       // رقم الوصل أو رقم الصك: مطابقة تامة
-      const field = key === "cheque" ? "chequeNumber" : key === "iban" ? "ibanNumber" : "number";
-      const wanted = key === "iban" ? value.toUpperCase().replace(/\s/g, "") : value;
+      const field =
+        key === "cheque"
+          ? "chequeNumber"
+          : key === "iban"
+            ? "ibanNumber"
+            : "number";
+      const wanted =
+        key === "iban" ? value.toUpperCase().replace(/\s/g, "") : value;
       docs = docs.filter((d) => String(d[field] ?? "").trim() === wanted);
     }
   } else {
@@ -299,7 +307,10 @@ function summaryOf(docs) {
     const total = toMilli(doc.total);
     stats.count += 1;
     stats.total += total;
-    const kind = doc.method === "cheque" || doc.method === "transfer" ? doc.method : "cash";
+    const kind =
+      doc.method === "cheque" || doc.method === "transfer"
+        ? doc.method
+        : "cash";
     stats[kind] += total;
     byCurrency.set(doc.currency, stats);
   }
@@ -394,10 +405,15 @@ function buildRow(doc, index) {
     button("حذف", "btn-danger", () => askDelete(doc)),
   );
   // منع التفاف نص الأزرار: الصف الواحد بلا كسر
-  actions.style.cssText = 'display:flex;flex-wrap:nowrap;gap:6px;justify-content:center'
-  for (const b of actions.children) { b.style.whiteSpace = 'nowrap'; b.style.padding = '6px 10px'; b.style.flex = '0 0 auto' }
-  actionsCell.style.whiteSpace = 'nowrap'
-  actionsCell.style.minWidth = '210px'
+  actions.style.cssText =
+    "display:flex;flex-wrap:nowrap;gap:6px;justify-content:center";
+  for (const b of actions.children) {
+    b.style.whiteSpace = "nowrap";
+    b.style.padding = "6px 10px";
+    b.style.flex = "0 0 auto";
+  }
+  actionsCell.style.whiteSpace = "nowrap";
+  actionsCell.style.minWidth = "210px";
   actionsCell.append(actions);
   tr.append(actionsCell);
 
@@ -405,8 +421,8 @@ function buildRow(doc, index) {
 }
 
 function renderTable(docs) {
-  const seqW = Math.max(56, String(docs.length).length * 12 + 32)
-  $('th.c-seq', el).closest('table').style.setProperty('--seq-w', `${seqW}px`)
+  const seqW = Math.max(56, String(docs.length).length * 12 + 32);
+  $("th.c-seq", el).closest("table").style.setProperty("--seq-w", `${seqW}px`);
   $(".count", el).textContent = `عدد الوصولات: ${docs.length}`;
   showEmpty(docs.length ? "" : "لا توجد وصولات مطابقة");
   renderSummary(docs);
@@ -515,7 +531,7 @@ $(".r-value", el).addEventListener("keydown", (e) => {
 // تصدير الكشف المعروض (مع ملخص المقبوضات) إلى Excel
 $(".r-export", el).addEventListener("click", () => {
   if (!searched || !shownDocs.length)
-    return showError("اعرض الكشف أولاً (لا توجد بيانات للتصدير)");
+    return showError("اعرض نتائج البحث أولاً (لا توجد بيانات للتصدير)");
 
   const summary = [...summaryOf(shownDocs)].map(([currency, s]) => [
     currency || "بدون عملة",
@@ -539,7 +555,14 @@ $(".r-export", el).addEventListener("click", () => {
     tables: [
       {
         title: "ملخص المقبوضات",
-        head: ["العملة", "عدد الوصولات", "إجمالي المقبوض", "نقداً", "بصكوك", "بحوالات"],
+        head: [
+          "العملة",
+          "عدد الوصولات",
+          "إجمالي المقبوض",
+          "نقداً",
+          "بصكوك",
+          "بحوالات",
+        ],
         body: summary,
       },
       {
@@ -570,7 +593,10 @@ $(".r-export", el).addEventListener("click", () => {
           Number(d.total) || 0,
           d.amountWords ?? "",
           (d.lines ?? [])
-            .map((l) => `${l.accountName || l.accountNumber} — ${fmtAmount(l.amount)}`)
+            .map(
+              (l) =>
+                `${l.accountName || l.accountNumber} — ${fmtAmount(l.amount)}`,
+            )
             .join("\n"),
         ]),
       },

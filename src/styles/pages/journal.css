@@ -28,3 +28,46 @@
   border-radius: 8px;
   font-weight: 600;
 }
+
+/* قيد إثبات الإيرادات: جلب وصولات القبض في فترة */
+.revenue-box {
+  background: #eef6ff;
+  border: 1px solid #b9d6f2;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.revenue-title {
+  font-weight: 700;
+  margin: 0 0 10px;
+  color: #1d4f7c;
+}
+
+.revenue-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.revenue-action .btn {
+  width: 100%;
+}
+
+.revenue-hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #4a6178;
+}
+
+@media (max-width: 900px) {
+  .revenue-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .revenue-box {
+    display: none !important;
+  }
+}

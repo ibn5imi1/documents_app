@@ -169,3 +169,8 @@
 .ledger-table td.balance-label {
   text-align: right;
 }
+/* طباعة سجل الأستاذ: أعمدة بعرضها الطبيعي (بدل العروض العامة للجداول) */
+.pd-table[data-print="ledger"] :is(th, td) {
+  width: auto;
+  white-space: normal;
+}

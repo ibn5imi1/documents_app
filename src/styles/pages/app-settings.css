@@ -156,9 +156,7 @@
   height: 34px;
   max-width: 80px;
   object-fit: contain;
-  background: #fff;
-  border-radius: 6px;
-  padding: 2px;
+  background: transparent; /* الصورة المفرغة تبقى شفافة بدون مربع أبيض */
 }
 
 .login-brand {
@@ -179,6 +177,7 @@
   font-weight: 700;
   color: var(--primary);
   text-align: center;
+  overflow-wrap: anywhere; /* الاسم الطويل ينزل لسطر جديد */
 }
 
 /* خيار حماية النسخة بكلمة سر */
@@ -204,10 +203,4 @@
 
 .as-lock-fields .as-hint {
   font-style: normal;
-}
-/* عدّاد أحرف اسم المؤسسة */
-.as-org-count {
-  color: #8a96a3;
-  font-weight: 400;
-  font-size: 12px;
 }

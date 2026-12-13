@@ -1,6 +1,6 @@
 // journalReport
 import { state, DEPARTMENTS } from "../../core/state.js";
-import { printVoucher } from '../../core/voucherPrint.js'
+import { printVoucher } from "../../core/voucherPrint.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
 import { formatDate } from "../../core/dates.js";
@@ -23,7 +23,7 @@ const el = document.createElement("section");
 el.id = "page-journal-report";
 el.className = "page hidden";
 el.innerHTML = `
-  <h2 class="page-title">كشف مستند قيد <span class="dept-badge"></span></h2>
+  <h2 class="page-title">بحث مستند قيد <span class="dept-badge"></span></h2>
 
   <div class="mode-tabs">
     <button type="button" class="tab active" data-mode="normal">المستندات</button>
@@ -31,7 +31,7 @@ el.innerHTML = `
   </div>
 
   <div class="filter-box">
-    <label class="field"><span>الكشف بواسطة</span>
+    <label class="field"><span>البحث بواسطة</span>
       <select class="r-key">
         <option value="number">رقم المستند</option>
         <option value="bond">رقم السند</option>
@@ -56,14 +56,14 @@ el.innerHTML = `
         <option value="bond-desc">حسب رقم السند تنازلي</option>
       </select></label>
     <div class="filter-actions">
-      <button class="btn btn-primary r-show" type="button">عرض</button>
+      <button class="btn btn-primary r-show" type="button">بحث</button>
       <button class="btn btn-light r-clear" type="button">مسح</button>
       <button class="btn btn-light r-export no-print" type="button">تصدير Excel</button>
     </div>
   </div>
   <p class="filter-hint">
-    التاريخ (من وإلى) إلزامي. عند الكشف برقم المستند أو السند وكتابة قيمة يتم تجاهل التاريخ.
-    وعند الكشف بالنوع اختر نوعاً أو أكثر مع الفترة.
+    التاريخ (من وإلى) إلزامي. عند البحث برقم المستند أو السند وكتابة قيمة يتم تجاهل التاريخ.
+    وعند البحث بالنوع اختر نوعاً أو أكثر مع الفترة.
   </p>
   <p class="form-error error"></p>
   <p class="count"></p>
@@ -125,7 +125,9 @@ const typesPicker = createMultiSelect({
 $(".host-types", el).appendChild(typesPicker.el);
 
 // عند إضافة نوع قيد جديد من «إضافات» تظهر الأنواع محدَّثة
-window.addEventListener('settings-changed', () => typesPicker.setOptions(ENTRY_TYPES))
+window.addEventListener("settings-changed", () =>
+  typesPicker.setOptions(ENTRY_TYPES),
+);
 
 // لودر عند كثرة المستندات
 const loader = createLoader($(".table-wrap", el));
@@ -134,8 +136,8 @@ const drawRows = createRowRenderer({ tbody, loader });
 /* ================== أدوات ================== */
 function showError(text) {
   // رسالة منبثقة صغيرة من الأسفل بدل النص الأحمر
-  $('.form-error', el).textContent = ''
-  if (text) showToast(text, 'warn')
+  $(".form-error", el).textContent = "";
+  if (text) showToast(text, "warn");
 }
 
 function showEmpty(text) {
@@ -153,11 +155,12 @@ function cell(text, className) {
 
 // خلية التسلسل «ت»: تظهر دائماً وتتسع بحسب عدد خانات آخر رقم (--seq-w)
 function seqCell(n) {
-  const td = document.createElement('td')
-  td.className = 'c-seq'
-  td.style.cssText = 'display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap'
-  td.textContent = n
-  return td
+  const td = document.createElement("td");
+  td.className = "c-seq";
+  td.style.cssText =
+    "display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap";
+  td.textContent = n;
+  return td;
 }
 
 function button(label, extraClass, onClick) {
@@ -175,7 +178,7 @@ const fmtAmount = (n) =>
 /* ================== نوع الكشف ================== */
 const byType = () => $(".r-key", el).value === "type";
 
-// تعطيل التاريخ: عند الكشف برقم (مستند/سند) وكتابة قيمة يُتجاهل التاريخ
+// تعطيل التاريخ: عند البحث برقم (مستند/سند) وكتابة قيمة يُتجاهل التاريخ
 function setDatesDisabled(disabled) {
   for (const field of [fromField, toField]) {
     field.el.classList.toggle("disabled", disabled);
@@ -240,7 +243,7 @@ function search() {
   if (isType && types.length === 0)
     return showError("اختر نوعاً واحداً على الأقل");
 
-  // التاريخ إلزامي، إلا عند الكشف برقم مستند/سند مع كتابة قيمة (يُتجاهل)
+  // التاريخ إلزامي، إلا عند البحث برقم مستند/سند مع كتابة قيمة (يُتجاهل)
   const ignoreDates = !isType && value !== "";
   if (!ignoreDates) {
     if (!from) return showError("اختر تاريخ البداية (من تاريخ)");
@@ -311,10 +314,15 @@ function buildRow(doc, index) {
     button("حذف", "btn-danger", () => askDelete(doc)),
   );
   // منع التفاف نص الأزرار: الصف الواحد بلا كسر
-  actions.style.cssText = 'display:flex;flex-wrap:nowrap;gap:6px;justify-content:center'
-  for (const b of actions.children) { b.style.whiteSpace = 'nowrap'; b.style.padding = '6px 10px'; b.style.flex = '0 0 auto' }
-  actionsCell.style.whiteSpace = 'nowrap'
-  actionsCell.style.minWidth = '210px'
+  actions.style.cssText =
+    "display:flex;flex-wrap:nowrap;gap:6px;justify-content:center";
+  for (const b of actions.children) {
+    b.style.whiteSpace = "nowrap";
+    b.style.padding = "6px 10px";
+    b.style.flex = "0 0 auto";
+  }
+  actionsCell.style.whiteSpace = "nowrap";
+  actionsCell.style.minWidth = "210px";
   actionsCell.append(actions);
   tr.append(actionsCell);
 
@@ -322,8 +330,8 @@ function buildRow(doc, index) {
 }
 
 function renderTable(docs) {
-  const seqW = Math.max(56, String(docs.length).length * 12 + 32)
-  $('th.c-seq', el).closest('table').style.setProperty('--seq-w', `${seqW}px`)
+  const seqW = Math.max(56, String(docs.length).length * 12 + 32);
+  $("th.c-seq", el).closest("table").style.setProperty("--seq-w", `${seqW}px`);
   $(".count", el).textContent = `عدد المستندات: ${docs.length}`;
   showEmpty(docs.length ? "" : "لا توجد مستندات مطابقة");
   drawRows(docs, buildRow);
@@ -432,7 +440,7 @@ $(".r-value", el).addEventListener("keydown", (e) => {
 // تصدير الكشف المعروض إلى Excel
 $(".r-export", el).addEventListener("click", () => {
   if (!searched || !shownDocs.length)
-    return showError("اعرض الكشف أولاً (لا توجد بيانات للتصدير)");
+    return showError("اعرض نتائج البحث أولاً (لا توجد بيانات للتصدير)");
 
   const kind = mode === "cancelled" ? " — المستندات البطالة" : "";
   exportToExcel({

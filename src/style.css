@@ -8,6 +8,7 @@
 @import "./styles/shared/scrollbar.css";
 @import "./styles/shared/base.css";
 @import "./styles/shared/navbar.css";
+@import "./styles/shared/titlebar.css";
 @import "./styles/shared/dialogs.css";
 @import "./styles/shared/reports.css";
 @import "./styles/shared/voucher-form.css";

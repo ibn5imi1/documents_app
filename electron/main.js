@@ -31,6 +31,12 @@ if (!app.requestSingleInstanceLock()) {
     win = new BrowserWindow({
       width: 1280,
       height: 800,
+      minWidth: 900,
+      minHeight: 600,
+      // بدون شريط ويندوز الافتراضي: البرنامج يرسم شريط عنوان خاص به
+      // (شعار + اسم البرنامج + أزرار تصغير/تكبير/إغلاق بشكل كروم)
+      frame: false,
+      backgroundColor: "#163a5a",
       autoHideMenuBar: true,
       webPreferences: {
         contextIsolation: true,
@@ -47,8 +53,30 @@ if (!app.requestSingleInstanceLock()) {
       return { action: "allow" };
     });
 
+    // نُعلم الواجهة بحالة التكبير حتى تتغير أيقونة زر التكبير/الاستعادة
+    const sendState = () =>
+      win.webContents.send("window-state", { maximized: win.isMaximized() });
+    win.on("maximize", sendState);
+    win.on("unmaximize", sendState);
+    win.on("enter-full-screen", sendState);
+    win.on("leave-full-screen", sendState);
+
     await loadWhenReady(win);
   });
+
+  // أزرار شريط العنوان (تصغير / تكبير أو استعادة / إغلاق)
+  ipcMain.on("window-control", (event, action) => {
+    const w = BrowserWindow.fromWebContents(event.sender);
+    if (!w) return;
+    if (action === "minimize") w.minimize();
+    else if (action === "toggle-maximize") {
+      if (w.isMaximized()) w.unmaximize();
+      else w.maximize();
+    } else if (action === "close") w.close();
+  });
+  ipcMain.handle("window-is-maximized", (event) =>
+    Boolean(BrowserWindow.fromWebContents(event.sender)?.isMaximized()),
+  );
 
   // حفظ الملفات المصدَّرة (Excel) مباشرة على القرص.
   // عند التنزيل العادي يضع Windows على الملف علامة "قادم من الإنترنت"
