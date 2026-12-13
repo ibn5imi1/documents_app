@@ -2,6 +2,7 @@
 // تُبنى الصفحة داخل iframe مخفي ثم يُستدعى print() عليه
 import { formatDate } from './dates.js'
 import { openPrintDesignerWith } from './printDesigner.js'
+import { amountToWords } from './amountWords.js'
 
 const esc = (v) =>
     String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -22,6 +23,13 @@ function makeTable(head, body, foot) {
             const cell = document.createElement(tag)
             if (c && typeof c === 'object') {
                 cell.textContent = c.text ?? ''
+                if (c.words) {
+                    // المبلغ كتابة بجانب «المجموع» (يُنسَّق في مصمم الطباعة)
+                    const words = document.createElement('span')
+                    words.dataset.words = '1'
+                    words.textContent = c.words
+                    cell.append(words)
+                }
                 if (c.span) cell.colSpan = c.span
             } else cell.textContent = c ?? ''
             tr.append(cell)
@@ -81,7 +89,8 @@ function source(kind, data) {
     }
 
     const notes = noteLines(pairs)
-    if (kind === 'receipt' && data.amountWords) notes.push(`المبلغ كتابة: ${data.amountWords}`)
+    // المبلغ كتابة: ما كُتب في المستند، وإلا يُحسب تلقائياً من المجموع
+    const words = data.amountWords || amountToWords(kind === 'receipt' ? data.total : data.totalDebit, data.currency)
     if (data.statement) notes.push(`البيان: ${data.statement}`)
     if (data.cancelled) notes.push('المستند ملغى')
 
@@ -91,7 +100,7 @@ function source(kind, data) {
             makeTable(
                 ['ت', 'رقم الدليل', 'اسم الدليل', 'التفاصيل', 'المبلغ'],
                 lines.map((l, i) => [i + 1, l.accountNumber, l.accountName, l.details, money(l.amount)]),
-                [{ text: 'المجموع', span: 4 }, money(data.total)]
+                [{ text: 'المجموع', span: 4, words }, money(data.total)]
             )
         )
     } else {
@@ -99,7 +108,7 @@ function source(kind, data) {
             makeTable(
                 ['ت', 'رقم الدليل', 'اسم الدليل', 'مدين', 'دائن'],
                 lines.map((l, i) => [i + 1, l.accountNumber, l.accountName, l.debit ? money(l.debit) : '', l.credit ? money(l.credit) : '']),
-                [{ text: 'المجموع', span: 3 }, money(data.totalDebit), money(data.totalCredit)]
+                [{ text: 'المجموع', span: 3, words }, money(data.totalDebit), money(data.totalCredit)]
             )
         )
     }
@@ -107,7 +116,7 @@ function source(kind, data) {
     const signers = (data.signers ?? [])
         .map((s) => (typeof s === 'string' ? { position: s, name: '' } : { position: s?.position ?? s?.role ?? '', name: s?.name ?? '' }))
         .filter((s) => s.position || s.name)
-    if (signers.length) tables.push(makeTable(signers.map((s) => s.position), [signers.map((s) => s.name)]))
+
 
     // حقول يمكن كتابتها داخل الترويسة والتذييل بين أقواس، مثل {البيان} و{المستفيد}
     const all = {
@@ -123,13 +132,13 @@ function source(kind, data) {
         'رقم السند': data.bondNumber,
         'تاريخ السند': date(data.bondDate),
         'أمين الصندوق': data.cashierName,
-        'المبلغ كتابة': data.amountWords,
+        'المبلغ كتابة': words,
         'المجموع': money(kind === 'receipt' ? data.total : data.totalDebit),
     }
     const fields = {}
     for (const [k, v] of Object.entries(all)) fields[k] = v == null ? '' : String(v)
 
-    return { title: `${TITLES[kind]} رقم ${data.number}`, notes, tables, fields }
+    return { title: `${TITLES[kind]} رقم ${data.number}`, notes, tables, fields, currency: data.currency, signers }
 }
 
 // يفتح «مصمم الطباعة» (ترويسة، تذييل، ورق...) لمستند واحد

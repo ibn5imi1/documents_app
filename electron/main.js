@@ -2,7 +2,7 @@
 // تشغّل الخادم المحلي (server/server.js) ثم تفتح نافذة البرنامج عليه
 import { app, BrowserWindow, shell, ipcMain, dialog } from "electron";
 import path from "node:path";
-import { writeFile } from "node:fs/promises";
+import { writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -97,7 +97,46 @@ if (!app.requestSingleInstanceLock()) {
     return filePath;
   });
 
+  // معاينة الطباعة: نافذة الطباعة في ويندوز لا تعرض معاينة لبرامج Electron،
+  // لذلك نحوّل الصفحات إلى ملف PDF ونفتحه حيث تظهر الصفحات ويمكن طباعتها أو حفظها
+  ipcMain.handle("print-preview", async (_event, { html, title }) => {
+    const dir = path.join(app.getPath("temp"), "docs-flow-print");
+    await mkdir(dir, { recursive: true });
+    const stamp = Date.now();
+    const htmlPath = path.join(dir, `print-${stamp}.html`);
+    const pdfPath = path.join(dir, `${safeName(title)}-${stamp}.pdf`);
+    await writeFile(htmlPath, html, "utf8");
+
+    // نافذة مخفية ترسم الصفحات ثم تحوّلها إلى PDF بنفس مقاس الورق المختار (@page)
+    const hidden = new BrowserWindow({ show: false });
+    try {
+      await hidden.loadFile(htmlPath);
+      await hidden.webContents.executeJavaScript(
+        "document.fonts.ready.then(() => Promise.all([...document.images].map((img) => img.decode ? img.decode().catch(() => {}) : null)))",
+      );
+      const pdf = await hidden.webContents.printToPDF({
+        printBackground: true,
+        preferCSSPageSize: true,
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
+      });
+      await writeFile(pdfPath, pdf);
+    } finally {
+      hidden.destroy();
+    }
+
+    // نفتح الملف في برنامج PDF الافتراضي (Edge غالباً في ويندوز): فيه معاينة الصفحات
+    // واختيار الطابعة والحفظ. عارض PDF داخل Electron غير مستقر في ويندوز فلا نستعمله
+    const error = await shell.openPath(pdfPath);
+    if (error) throw new Error(error);
+    return true;
+  });
+
   app.on("window-all-closed", () => app.quit());
+}
+
+// اسم ملف صالح في ويندوز
+function safeName(name) {
+  return String(name || "print").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80).trim() || "print";
 }
 
 // ننتظر قليلاً حتى يبدأ الخادم ثم نفتح الصفحة

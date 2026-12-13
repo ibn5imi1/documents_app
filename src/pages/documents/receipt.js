@@ -8,6 +8,7 @@ import { navigate } from '../../core/nav.js'
 import { createNumbering } from '../../core/numbering.js'
 import { fillCurrencySelect } from '../../core/lists.js'
 import { showToast } from '../../core/toast.js'
+import { amountToWords } from '../../core/amountWords.js'
 
 export const STORE_KEY = 'receipt-vouchers' // الوصولات تُحفظ لكل قسم على حدة
 const ACCOUNTS_STORE = 'accounts' // الدليل المحاسبي (مشترك لكل الأقسام)
@@ -63,7 +64,7 @@ el.innerHTML = `
     <!-- الصف الثالث: مجموع المبلغ كتابة + طريقة القبض -->
     <label class="field span-2"><span>مجموع المبلغ كتابة</span>
       <input class="f-words" type="text" autocomplete="off"
-             placeholder="مثال: خمسة وعشرون ألف دينار" /></label>
+             placeholder="يُكتب تلقائياً من المجموع" /></label>
     <div class="field span-2">
       <span>طريقة القبض <em class="req">*</em></span>
       <div class="method-row">
@@ -288,8 +289,14 @@ function updateTotals() {
   })
 
   $('.t-total', el).textContent = fmtMilli(total)
+  fillWords(total)
   updateReceiptText(total)
   return total
+}
+
+// المبلغ كتابة يُملأ تلقائياً من المجموع والعملة (ويمكن تعديله يدوياً بعد ذلك)
+function fillWords(total) {
+  $('.f-words', el).value = total ? amountToWords(total / 1000, $('.f-currency', el).value) : ''
 }
 
 // «استلمت المبلغ أعلاه ... المبلغ كتابة ... من السيد ... رقم الصك ... أمين الصندوق ...»
@@ -320,7 +327,7 @@ function updateReceiptText(total = null) {
   $('.rt-cashier', el).textContent = $('.f-cashier', el).value.trim() || '........'
 }
 
-$('.f-currency', el).addEventListener('change', () => updateReceiptText())
+$('.f-currency', el).addEventListener('change', () => updateTotals())
 $('.f-receiver', el).addEventListener('input', () => updateReceiptText())
 $('.f-words', el).addEventListener('input', () => updateReceiptText())
 $('.f-cheque', el).addEventListener('input', () => updateReceiptText())

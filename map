@@ -37,15 +37,16 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │   │   ├── settings.js          ← (قراءة وحفظ الإضافات)
 │   │   ├── signers.js           ← (حقول المناصب)
 │   │   ├── excelExport.js       ← (ملف الاكسل)
-│   │   ├── printDesigner.js     ← (تصميم الطباعة)
-│   │   ├── voucherPrint.js      ← (حفظ و طباعة)
+│   │   ├── amountWords.js       ← (كتابة المبلغ بالحروف العربية)
+│   │   ├── printDesigner.js     ← (تصميم الطباعة: صفحات جنباً إلى جنب، تجزئة A1/B1، الانتقال لصفحة والتكبير، إخفاء أعمدة وجداول، منع تقسيم الجدول بين صفحتين، ترقيم الصفحات أسفل اليمين، المجموع كتابةً)
+│   │   ├── voucherPrint.js      ← (حفظ و طباعة، مع المبلغ كتابةً)
 │   │   ├── homeSplash.js        ← (الصفحة الاولى البيضاء)
 │   │   └── titleBar.js          ← (شريط العنوان العلوي بشكل Chrome: الشعار واسم البرنامج وأزرار النافذة، في نسخة سطح المكتب فقط)
 │   ├── pages/
 │   │   ├── documents/           ← مجلد قائمة "مستندات"
-│   │   │   ├── payment.js       ← مستند صرف
-│   │   │   ├── journal.js       ← مستند قيد
-│   │   │   └── receipt.js       ← وصل قبض
+│   │   │   ├── payment.js       ← مستند صرف (المبلغ كتابةً)
+│   │   │   ├── journal.js       ← مستند قيد (قيد الإيراد: عدة حسابات مدينة في الجدول، البحث بين تاريخين، المبلغ كتابةً)
+│   │   │   └── receipt.js       ← وصل قبض (المبلغ كتابةً)
 │   │   ├── reports/             ← مجلد قائمة "كشوفات"
 │   │   │   ├── paymentReport.js ← كشف مستندات صرف
 │   │   │   ├── journalReport.js ← كشف مستندات قيد
@@ -77,7 +78,7 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │       │   ├── navbar.css
 │       │   ├── dialogs.css
 │       │   ├── reports.css
-│       │   ├── voucher-form.css
+│       │   ├── voucher-form.css ← نموذج المستندات (صرف، قيد، قبض)
 │       │   ├── loader.css
 │       │   ├── toast.css
 │       │   ├── date-picker.css
@@ -87,8 +88,8 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │       │   ├── checkbox.css
 │       │   ├── dropdown.css
 │       │   ├── print.css
-│       │   ├── printSheet.css
-│       │   ├── printDesigner.css
+│       │   ├── printSheet.css   ← ورقة الطباعة
+│       │   ├── printDesigner.css ← مصمم الطباعة (المعاينة جنباً إلى جنب)
 │       │   └── titlebar.css     ← شريط العنوان (نسخة سطح المكتب)
 │       └── pages/               ← لكل صفحة
 │           ├── login.css
@@ -96,7 +97,7 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │           ├── table-page.css
 │           ├── settings.css
 │           ├── app-settings.css ← صفحة «الإعدادات» + الشعار في النافبار وشاشة الدخول
-│           ├── journal.css
+│           ├── journal.css      ← مستند القيد (ومنه قيد الإيراد)
 │           ├── receipt.css
 │           ├── payment-report.css
 │           ├── journal-report.css

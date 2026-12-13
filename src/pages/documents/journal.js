@@ -17,6 +17,7 @@ import { createDateField } from "../../core/datePicker.js";
 import { navigate } from "../../core/nav.js";
 import { createNumbering } from "../../core/numbering.js";
 import { showToast } from "../../core/toast.js";
+import { amountToWords } from "../../core/amountWords.js";
 
 export const STORE_KEY = "journal-vouchers"; // المستندات تُحفظ لكل قسم على حدة
 const ACCOUNTS_STORE = "accounts"; // الدليل المحاسبي (مشترك لكل الأقسام)
@@ -123,6 +124,7 @@ el.innerHTML = `
     <div class="total-box"><span>مجموع المدين</span><strong class="sum-debit">0</strong></div>
     <div class="total-box"><span>مجموع الدائن</span><strong class="sum-credit">0</strong></div>
     <p class="balance-note"></p>
+    <p class="amount-words"></p>
   </div>
 
   <div class="voucher-actions">
@@ -152,6 +154,7 @@ $(".host-bond-date", el).appendChild(bondDate.el);
 const typeSelect = $(".f-type", el);
 const autoClose = $(".f-auto-close", el);
 const currencySelect = $(".f-currency", el);
+currencySelect.addEventListener("change", () => updateTotals());
 const signers = createSigners(el);
 fillTypeSelect(typeSelect);
 fillCurrencySelect(currencySelect);
@@ -562,6 +565,12 @@ function updateTotals() {
   $(".sum-debit", el).textContent = fmtMilli(debit);
   $(".sum-credit", el).textContent = fmtMilli(credit);
 
+  // المبلغ كتابة (تلقائي): مجموع المدين، أو الأكبر إن لم يتطابقا بعد
+  const words = Math.max(debit, credit);
+  $(".amount-words", el).textContent = words
+    ? `المبلغ كتابة: ${amountToWords(words / 1000, currencySelect.value)}`
+    : "";
+
   const note = $(".balance-note", el);
   if (debit === 0 && credit === 0) {
     note.textContent = "";
@@ -841,6 +850,7 @@ function save(andPrint = false) {
     lines,
     totalDebit: debit / 1000,
     totalCredit: credit / 1000,
+    amountWords: amountToWords(debit / 1000, $(".f-currency", el).value),
     // قيد إثبات الإيرادات: الفترة التي جُلبت منها وصولات القبض (لتنبيه التكرار)
     revenueFrom: type === REVENUE_TYPE ? revFrom.getValue() : "",
     revenueTo: type === REVENUE_TYPE ? revTo.getValue() : "",

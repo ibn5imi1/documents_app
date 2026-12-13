@@ -7,6 +7,10 @@ contextBridge.exposeInMainWorld("desktopApp", {
   saveFile: (fileName, data) =>
     ipcRenderer.invoke("save-file", { fileName, data }),
 
+  // معاينة الطباعة: يحوّل صفحات الطباعة إلى PDF ويفتحه في نافذة فيها الطباعة والحفظ
+  printPreview: (html, title) =>
+    ipcRenderer.invoke("print-preview", { html, title }),
+
   // التحكم بالنافذة من شريط العنوان المخصص
   window: {
     minimize: () => ipcRenderer.send("window-control", "minimize"),

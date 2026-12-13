@@ -356,3 +356,73 @@
   box-sizing: border-box;
   max-width: 100%;
 }
+
+/* المعاينة: الأوراق متجاورة (1 وبجانبها 2، أو A1 وبجانبها A2) */
+.pd-band {
+  display: flex;
+  align-items: flex-start;
+}
+
+.pd-band>.pd-paper {
+  flex: none;
+}
+
+/* الصفحة التي انتقلنا إليها: إطار أزرق للحظة */
+.pd-paper.pd-flash {
+  animation: pd-flash 1.4s ease-out;
+}
+
+@keyframes pd-flash {
+
+  0%,
+  40% {
+    box-shadow: 0 0 0 4px #2d8bde, 0 4px 22px rgba(0, 0, 0, 0.3);
+  }
+
+  100% {
+    box-shadow: 0 4px 22px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* زر حذف العمود: يظهر فوق عنوان العمود في وضع التحرير */
+.pd-colx {
+  position: fixed;
+  z-index: 10002;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #e11d48;
+  color: #fff;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pd-colx[hidden] {
+  display: none;
+}
+
+/* سطر «الجدول كله» في لوحة الأعمدة */
+.pd-colrow.pd-colgroup {
+  grid-template-columns: auto 1fr;
+  margin-top: 6px;
+  font-weight: 700;
+  background: #f4f7fb;
+  cursor: pointer;
+}
+
+/* خانات التواقيع في وضع التحرير: تُسحب للأعلى والأسفل */
+.pd-edit .pd-signers {
+  cursor: ns-resize;
+  outline: 1px dashed transparent;
+}
+
+.pd-edit .pd-signers:hover,
+.pd-edit .pd-signers.pd-dragging {
+  outline-color: #2d8bde;
+  background: rgba(60, 130, 220, 0.05);
+}

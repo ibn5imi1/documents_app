@@ -6,6 +6,7 @@ import { state, DEPARTMENTS } from './state.js'
 import { loadRows, saveRows } from './storage.js'
 import { showToast } from './toast.js'
 import { getOrgProfile } from './appProfile.js'
+import { amountToWords } from './amountWords.js'
 
 const STORE = 'print-templates' // التصاميم المحفوظة (عامة لكل الكشوف)
 const LAST_KEY = 'print-last-template' // آخر تصميم استُعمل
@@ -75,7 +76,8 @@ function defaultTemplate() {
     headerPages: '',
     footerMode: 'all',
     footerPages: '',
-    table: { fontSize: 9, headBg: '#e8eef7', headColor: '#111111', border: '#888888', zebra: true, wide: 'split', repeat: 0, equalRows: true, keepDocs: true },
+    signY: 8, // المسافة (مم) بين آخر جدول وخانات التواقيع، تُسحب بالفأرة للأعلى والأسفل
+    table: { fontSize: 9, headBg: '#e8eef7', headColor: '#111111', border: '#888888', zebra: true, wide: 'split', repeat: 0, equalRows: true, keepDocs: true, keepTables: true },
     watermark: { on: false, text: '', size: 60, color: '#888888', opacity: 0.15, rotate: -30, bold: true, src: '', ratio: 1, w: 120 },
     items: [
       textItem({ y: 3, size: 16, bold: true, text: '{العنوان}' }),
@@ -149,7 +151,42 @@ function dropActionColumns(table) {
   }
 }
 
-function cleanTable(source) {
+// بجانب كلمة «المجموع» أسفل الجدول: المبلغ كتابة (مدين = دائن: مبلغ واحد، وإلا الاثنان)
+function addTotalWords(table, currency) {
+  const amount = (text) => Number(text.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''))
+  for (const row of table.tFoot ? table.tFoot.rows : []) {
+    const cells = [...row.cells]
+    const label = cells.find((cell) => /^المجموع/.test(cell.textContent.trim()))
+    if (!label) continue
+    const given = label.querySelector('[data-words]')
+    if (given) {
+      given.className = 'pd-total-words'
+      given.removeAttribute('data-words')
+      given.textContent = ` / ${given.textContent.replace(/^\s*\/\s*/, '')}`
+      continue
+    }
+    const nums = cells
+      .filter((cell) => cell !== label && NUMERIC.test(cell.textContent.trim()))
+      .map((cell) => amount(cell.textContent))
+    if (!nums.length) continue
+    let text
+    if (nums.length === 1) text = amountToWords(nums[0], currency)
+    else {
+      const [debit, credit] = nums.slice(-2)
+      text =
+        debit === credit
+          ? amountToWords(debit, currency)
+          : `مدين: ${amountToWords(debit, currency)} — دائن: ${amountToWords(credit, currency)}`
+    }
+    const words = document.createElement('span')
+    words.className = 'pd-total-words'
+    // الفاصل داخل النص نفسه حتى يظهر دائماً: «المجموع / فقط ... لا غير»
+    words.textContent = ` / ${text}`
+    label.append(words)
+  }
+}
+
+function cleanTable(source, currency = '') {
   const table = source.cloneNode(true)
   table
     .querySelectorAll('.no-print, .print-spacer, .hidden, colgroup, script, button, .btn')
@@ -165,6 +202,7 @@ function cleanTable(source) {
     if (!cell.children.length && !cell.textContent.trim()) cell.textContent = '\u00a0'
   })
   table.className = 'pd-table'
+  addTotalWords(table, currency)
   return table
 }
 
@@ -390,10 +428,11 @@ export function openPrintDesigner({ el }) {
 }
 
 // فتح المصمم بمصدر جاهز (مثل مستند واحد): { title, notes: [نصوص], tables: [عناصر table] }
-export function openPrintDesignerWith({ title, notes = [], tables = [], fields = {} }) {
+// signers: [{ position, name }] خانات التواقيع (المحاسبون...) تُطبع على عرض الصفحة أسفل الجداول
+export function openPrintDesignerWith({ title, notes = [], tables = [], fields = {}, currency = '', signers = [] }) {
   if (overlay) return
   if (!tables.length) return showToast('لا توجد بيانات للطباعة', 'delete')
-  buildDesigner({ title, notes, fields, tables: tables.map(cleanTable) })
+  buildDesigner({ title, notes, fields, signers, tables: tables.map((table) => cleanTable(table, currency)) })
 }
 
 function buildDesigner(source) {
@@ -441,7 +480,9 @@ function buildDesigner(source) {
         <label class="pd-f">ارتفاع التذييل (مم)
           <input data-g="page" data-k="footerH" data-t="num" type="number" min="0" max="100" step="1" /></label>
         <label class="pd-f">التكبير
-          <select class="pd-zoom">${options([['fit', 'ملاءمة'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%']])}</select></label>
+          <select class="pd-zoom">${options([['fit', 'ملاءمة'], ['page', 'صفحة واحدة'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%'], ['2', '200%']])}</select></label>
+        <label class="pd-f">الذهاب إلى
+          <select class="pd-goto"></select></label>
       </div>
     </div>
 
@@ -514,8 +555,9 @@ function buildDesigner(source) {
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="zebra" data-t="bool" type="checkbox" /> تلوين الصفوف بالتناوب</label>
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="equalRows" data-t="bool" type="checkbox" /> جعل ارتفاع كل الصفوف متساوياً</label>
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="keepDocs" data-t="bool" type="checkbox" /> عدم تقسيم المستند الواحد بين صفحتين</label>
+            <label class="pd-pf pd-ck wide"><input data-g="table" data-k="keepTables" data-t="bool" type="checkbox" /> عدم تقسيم الجدول بين صفحتين (ينتقل كاملاً للصفحة التالية، ولا يُقسم إلا إذا كان أطول من صفحة)</label>
             <label class="pd-pf wide">الجدول العريض
-              <select data-g="table" data-k="wide">${options([['split', 'نقل الأعمدة الزائدة إلى ورقة ثانية'], ['shrink', 'تصغيره ليلائم عرض الصفحة']])}</select></label>
+              <select data-g="table" data-k="wide">${options([['split', 'نقل الأعمدة الزائدة إلى ورقة بجانبها (A1، A2 ...)'], ['shrink', 'تصغيره ليلائم عرض الصفحة']])}</select></label>
             <label class="pd-pf wide">أعمدة تتكرر في كل ورقة (من البداية)
               <input data-g="table" data-k="repeat" data-t="num" type="number" min="0" max="5" step="1" /></label>
           </div>
@@ -546,11 +588,12 @@ function buildDesigner(source) {
   const papers = inner.querySelector('.pd-papers')
 
   /* ---------- تفضيلات الأعمدة (لكل كشف على حدة، وليست جزءاً من التصميم) ---------- */
-  const PREFS_KEY = `print-cols:${source.title}`
-  let prefs = { hidden: {}, mm: {}, amountMm: 0 }
+  // «مستند صرف رقم 12» و«مستند صرف رقم 13» يشتركان في نفس التفضيلات (إخفاء المحاسبين مثلاً)
+  const PREFS_KEY = `print-cols:${source.title.replace(/\s+رقم\s+\S+$/, '')}`
+  let prefs = { hidden: {}, mm: {}, amountMm: 0, hideSigners: false }
   try {
     const stored = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null')
-    if (stored) prefs = { hidden: stored.hidden ?? {}, mm: stored.mm ?? {}, amountMm: stored.amountMm ?? 0 }
+    if (stored) prefs = { hidden: stored.hidden ?? {}, mm: stored.mm ?? {}, amountMm: stored.amountMm ?? 0, hideSigners: Boolean(stored.hideSigners) }
   } catch {
     /* لا يهم */
   }
@@ -714,12 +757,14 @@ function buildDesigner(source) {
   function buildBody() {
     for (const key of Object.keys(autoWidths)) delete autoWidths[key]
     const list = []
+    let groupSeq = 0
 
     for (const table of source.tables) {
       // 1) الأعمدة المحذوفة
       const labels = columnLabels(table)
-      let visible = labels.map((_, c) => c).filter((c) => !prefs.hidden[labels[c]])
-      if (!visible.length) visible = labels.map((_, c) => c)
+      markHeadCols(table, labels)
+      const visible = labels.map((_, c) => c).filter((c) => !prefs.hidden[labels[c]])
+      if (!visible.length) continue // كل أعمدة الجدول محذوفة (مثل خانات المحاسبين): لا يُطبع الجدول أصلاً
       const working = visible.length < labels.length ? buildSlice(table, new Set(visible)) : table
       const visLabels = visible.map((c) => labels[c])
 
@@ -735,18 +780,78 @@ function buildDesigner(source) {
         ? plan.map((cols) => ({ node: buildSlice(working, cols), cols: [...cols].sort((a, b) => a - b) }))
         : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }]
 
+      const group = parts.length > 1 ? groupSeq++ : null
       parts.forEach(({ node, cols }, index) => {
         if (weights) applyWidths(node, cols.map((c) => weights[c]), cols.map((c) => sized.fixed[c]))
         list.push({
           node,
           newpage: index > 0,
-          labelText: parts.length > 1 ? `الجزء ${index + 1} من ${parts.length}` : '',
+          labelText: '', // بدون «الجزء 1 من 3»: ترتيب الأوراق يظهر أسفل يمينها (A1، A2...)
+          group,
+          groupSize: parts.length,
         })
       })
     }
 
-    layoutPages(measureParts(list))
+    layoutPages(measureParts(list), measureSigners())
     showAutoWidths()
+  }
+
+  /* ---------- خانات التواقيع: على عرض الصفحة، في الوسط (وواحدة فقط: باليمين) ---------- */
+  const signerList = () =>
+    prefs.hideSigners ? [] : (source.signers ?? []).filter((s) => s && (s.position || s.name))
+
+  function signersNode() {
+    const list = signerList()
+    const box = document.createElement('div')
+    box.className = `pd-signers${list.length === 1 ? ' pd-single' : ''}`
+    box.style.marginTop = `${Math.max(0, num(tpl.signY, 8))}mm`
+    box.title = 'اسحب للأعلى أو الأسفل'
+    for (const s of list) {
+      const one = document.createElement('div')
+      one.className = 'pd-signer'
+      const pos = document.createElement('div')
+      pos.className = 'pd-sign-pos'
+      pos.textContent = s.position || '\u00a0'
+      const name = document.createElement('div')
+      name.className = 'pd-sign-name'
+      name.textContent = s.name || '\u00a0'
+      one.append(pos, name)
+      box.append(one)
+    }
+    return box
+  }
+
+  // ارتفاع خانات التواقيع (بدون المسافة فوقها)
+  function measureSigners() {
+    if (!signerList().length) return 0
+    const box = document.createElement('div')
+    box.className = 'pd-measure-page'
+    box.style.width = `${contentWidth(tpl)}mm`
+    const node = signersNode()
+    node.style.marginTop = '0'
+    box.append(node)
+    inner.append(box)
+    const k = sheet.getBoundingClientRect().width / sheet.offsetWidth || 1
+    const h = node.getBoundingClientRect().height / k
+    box.remove()
+    return h
+  }
+
+  // يكتب على كل خلية عنوان أسماء الأعمدة التي تغطيها (لزر حذف العمود في المعاينة)
+  function markHeadCols(table, labels) {
+    const carry = []
+    for (const row of table.tHead ? table.tHead.rows : []) {
+      let pos = 0
+      for (const cell of row.cells) {
+        while (carry[pos] > 0) pos++
+        const span = cell.colSpan || 1
+        cell.dataset.pdCols = labels.slice(pos, pos + span).join('\n')
+        if ((cell.rowSpan || 1) > 1) for (let c = pos; c < pos + span; c++) carry[c] = cell.rowSpan
+        pos += span
+      }
+      for (let c = 0; c < carry.length; c++) if (carry[c] > 0) carry[c]--
+    }
   }
 
   // يقيس ارتفاع كل صف (وعنوان الجدول والمجاميع) بالعرض الحقيقي للصفحة
@@ -831,6 +936,8 @@ function buildDesigner(source) {
         table,
         newpage: list[i].newpage,
         labelText: list[i].labelText,
+        group: list[i].group,
+        groupSize: list[i].groupSize,
         zoom: wrap.style.zoom,
         labelH: list[i].labelText ? height(wrap.querySelector('.pd-part')) + 1.5 * MM : 0,
         theadH: height(table.tHead),
@@ -843,30 +950,92 @@ function buildDesigner(source) {
   }
 
   // يوزع الصفوف على الصفحات حسب المساحة المتبقية، ثم يرسم الصفحات
-  function layoutPages(parts) {
+  // أجزاء الجدول العريض الواحد تُدمج في «جزء مركّب»: صفوفه بارتفاع أطول نسخة منها،
+  // فتنقسم كل الأجزاء عند نفس الصفوف وتُطبع أوراقها متجاورة (A1 بجانبها A2 ...)
+  function mergeGroups(parts) {
+    const items = []
+    for (let i = 0; i < parts.length;) {
+      const part = parts[i]
+      if (part.group == null) {
+        items.push(part)
+        i++
+        continue
+      }
+      const slices = parts.slice(i, i + part.groupSize).filter((s) => s.group === part.group)
+      i += slices.length
+      const count = slices[0].rows.length
+      if (slices.length < 2 || !slices.every((s) => s.rows.length === count)) {
+        items.push(...slices) // احتياط: الطريقة القديمة (كل جزء تحت الآخر)
+        continue
+      }
+      const max = (key) => Math.max(...slices.map((s) => s[key]))
+      const rows = slices[0].rows.map((_, x) => ({
+        h: Math.max(...slices.map((s) => s.rows[x].h)),
+        start: slices.every((s) => s.rows[x].start),
+      }))
+      let g = -1
+      rows.forEach((r, x) => {
+        if (r.start || g < 0) {
+          g = x
+          r.gh = 0
+        }
+        rows[g].gh += r.h
+      })
+      items.push({ slices, rows, labelH: max('labelH'), theadH: max('theadH'), tfootH: max('tfootH') })
+    }
+    return items
+  }
+
+  function layoutPages(rawParts, signH = 0) {
+    const parts = mergeGroups(rawParts)
     const [, ph] = pageSize(tpl)
     const contentH = ph - 2 * tpl.margin
     const capacity = (contentH - 1) * MM
     const gap = 4 * MM
     const keep = Boolean(tpl.table.keepDocs)
+    const keepTables = Boolean(tpl.table.keepTables)
     const headPx = tpl.headerH * MM
     const footPx = tpl.footerH * MM
 
     function paginate(total) {
       const pages = []
-      const newPage = () => {
-        const no = pages.length + 1
+      let nextNo = 1
+      const capFor = (no) => {
         const hv = visibleOn(tpl.headerMode, tpl.headerPages, no, total)
         const fv = visibleOn(tpl.footerMode, tpl.footerPages, no, total)
-        const page = { no, chunks: [], left: capacity - (hv ? headPx : 0) - (fv ? footPx : 0) }
+        return capacity - (hv ? headPx : 0) - (fv ? footPx : 0)
+      }
+      // width = عدد الأوراق المتجاورة (أجزاء الجدول العريض)، والمساحة = أضيقها
+      const newPage = (width = 1) => {
+        const no = nextNo
+        let left = Infinity
+        for (let k = 0; k < width; k++) left = Math.min(left, capFor(no + k))
+        nextNo += width
+        const page = { no, width, chunks: [], left }
         pages.push(page)
         return page
       }
 
       let page = newPage()
       for (const part of parts) {
-        if (part.newpage && page.chunks.length) page = newPage()
+        const width = part.slices ? part.slices.length : 1
+        if (page.width !== width) {
+          if (page.chunks.length) page = newPage(width)
+          else {
+            pages.pop()
+            nextNo -= page.width
+            page = newPage(width)
+          }
+        } else if (part.newpage && page.chunks.length) page = newPage(width)
         const count = part.rows.length
+
+        // الجدول كله لا يتسع فيما بقي من الصفحة لكنه يتسع في صفحة جديدة: ننقله كاملاً
+        if (keepTables && page.chunks.length) {
+          const whole = part.labelH + part.theadH + part.tfootH + part.rows.reduce((sum, r) => sum + r.h, 0)
+          let fresh = Infinity
+          for (let k = 0; k < width; k++) fresh = Math.min(fresh, capFor(nextNo + k))
+          if (whole > page.left && whole <= fresh) page = newPage(width)
+        }
         let i = 0
         let first = true
 
@@ -874,7 +1043,7 @@ function buildDesigner(source) {
           const head = (first ? part.labelH : 0) + part.theadH
           const need = keep ? Math.min(part.rows[i].gh ?? part.rows[i].h, capacity - head) : part.rows[i].h
           if (page.chunks.length && page.left < head + need) {
-            page = newPage()
+            page = newPage(width)
             continue
           }
 
@@ -916,17 +1085,70 @@ function buildDesigner(source) {
         }
         page.left -= gap
       }
-      return pages
+
+      // خانات التواقيع بعد آخر جدول، في ورقة عادية (وإن لم تتسع: في صفحة جديدة)
+      if (signH) {
+        const need = signH + Math.max(0, num(tpl.signY, 8)) * MM
+        if (page.width !== 1 || (page.chunks.length && page.left < need)) page = newPage(1)
+        page.signers = true
+        page.left -= need
+      }
+      return { pages, count: nextNo - 1 }
     }
 
     // عدد الصفحات يؤثر في «الصفحة الأخيرة فقط»، لذلك نكرر الحساب حتى يستقر
     let total = 1
-    let pages = paginate(total)
-    for (let attempt = 0; attempt < 4 && pages.length !== total; attempt++) {
-      total = pages.length
-      pages = paginate(total)
+    let result = paginate(total)
+    for (let attempt = 0; attempt < 4 && result.count !== total; attempt++) {
+      total = result.count
+      result = paginate(total)
     }
-    renderPages(pages)
+    renderPages(expandPages(result.pages))
+  }
+
+  // حرف الصف: A..Z ثم AA, AB ...
+  const tileLetter = (n) => {
+    let s = ''
+    for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s
+    return s
+  }
+
+  // يحوّل الصفحات إلى صفوف عرض: أوراق الجدول العريض متجاورة (A1 A2، ثم B1 B2 ...)،
+  // والصفحات العادية كل صفحتين متجاورتين (1 وبجانبها 2، ثم 3 و4 ...)
+  function expandPages(pages) {
+    const bands = []
+    let single = null
+    let band = 0
+    for (const page of pages) {
+      if (page.width > 1) {
+        single = null
+        const letter = tileLetter(band++)
+        const row = []
+        for (let k = 0; k < page.width; k++) {
+          row.push({
+            no: page.no + k,
+            tile: `${letter}${k + 1}`,
+            chunks: page.chunks.map((chunk) => ({ ...chunk, part: chunk.part.slices[k] })),
+          })
+        }
+        bands.push(row)
+      } else {
+        if (!single || single.length >= 2) {
+          single = []
+          bands.push(single)
+        }
+        single.push({ no: page.no, tile: '', chunks: page.chunks, signers: page.signers })
+      }
+    }
+    return bands
+  }
+
+  // عرض الورقة في المعاينة = أكبر عدد أوراق متجاورة
+  const BAND_GAP = 8 // مم بين الأوراق المتجاورة
+  let sheetCols = 1
+  function sizeSheet() {
+    const [pw] = pageSize(tpl)
+    sheet.style.width = `${sheetCols * pw + (sheetCols - 1) * BAND_GAP}mm`
   }
 
   // جزء من جدول (رأس الجدول + صفوف من..إلى + المجاميع إن كان الأخير)
@@ -955,54 +1177,80 @@ function buildDesigner(source) {
     return wrap
   }
 
-  function renderPages(pages) {
+  function renderPages(bands) {
     const [pw, ph] = pageSize(tpl)
-    const total = pages.length
+    const total = bands.reduce((sum, row) => sum + row.length, 0)
     papers.replaceChildren()
+    sheetCols = Math.max(1, ...bands.map((row) => row.length))
+    sizeSheet()
 
-    for (const page of pages) {
-      const paper = document.createElement('div')
-      paper.className = 'pd-paper'
-      paper.style.width = `${pw}mm`
-      paper.style.height = `${ph}mm`
-      paper.style.padding = `${tpl.margin}mm`
+    for (const row of bands) {
+      const bandEl = document.createElement('div')
+      bandEl.className = 'pd-band'
+      bandEl.style.gap = `${BAND_GAP}mm`
+      papers.append(bandEl)
+      for (const page of row) {
+        const paper = document.createElement('div')
+        paper.className = 'pd-paper'
+        paper.style.width = `${pw}mm`
+        paper.style.height = `${ph}mm`
+        paper.style.padding = `${tpl.margin}mm`
 
-      const pg = document.createElement('div')
-      pg.className = 'pd-page'
-      pg.dataset.no = String(page.no)
-      pg.dataset.total = String(total)
-      // أقل بقليل من ارتفاع الصفحة حتى لا تظهر صفحة فارغة زائدة
-      pg.style.height = `${ph - 2 * tpl.margin - 0.4}mm`
+        const pg = document.createElement('div')
+        pg.className = 'pd-page'
+        pg.dataset.no = String(page.no)
+        pg.dataset.total = String(total)
+        if (page.tile) pg.dataset.tile = page.tile
+        // ترتيب الورقة أسفل يمينها: رمز الجدول العريض (A1) أو «عدد الصفحات/رقم الصفحة» (9/1)
+        if (total > 1) pg.dataset.mark = page.tile || `${total}/${page.no}`
+        // أقل بقليل من ارتفاع الصفحة حتى لا تظهر صفحة فارغة زائدة
+        pg.style.height = `${ph - 2 * tpl.margin - 0.4}mm`
 
-      const zone = (name, label, height, ghost) => {
-        const node = document.createElement('div')
-        node.className = `pd-zone pd-${name}${ghost ? ' pd-ghost' : ''}`
-        node.dataset.zone = name
-        node.dataset.label = ghost ? `${label} (لا تظهر في هذه الصفحة)` : label
-        node.style.height = `${height}mm`
-        return node
+        const zone = (name, label, height, ghost) => {
+          const node = document.createElement('div')
+          node.className = `pd-zone pd-${name}${ghost ? ' pd-ghost' : ''}`
+          node.dataset.zone = name
+          node.dataset.label = ghost ? `${label} (لا تظهر في هذه الصفحة)` : label
+          node.style.height = `${height}mm`
+          return node
+        }
+
+        const headerShown = visibleOn(tpl.headerMode, tpl.headerPages, page.no, total)
+        const footerShown = visibleOn(tpl.footerMode, tpl.footerPages, page.no, total)
+
+        // الصفحة الأولى تحتفظ دائماً بمنطقتين للتحرير (باهتتان إن لم تظهرا في الطباعة)
+        if (headerShown || page.no === 1) pg.append(zone('header', 'الترويسة', tpl.headerH, !headerShown))
+
+        const content = document.createElement('div')
+        content.className = 'pd-content'
+        page.chunks.forEach((chunk) => content.append(chunkNode(chunk)))
+        if (page.signers) content.append(signersNode())
+        pg.append(content)
+
+        if (footerShown || page.no === 1) pg.append(zone('footer', 'التذييل', tpl.footerH, !footerShown))
+
+        paper.append(pg)
+        paper.insertAdjacentHTML('beforeend', BRAND_HTML)
+        if (pg.dataset.mark) paper.append(tileNode(pg.dataset.mark))
+        bandEl.append(paper)
       }
-
-      const headerShown = visibleOn(tpl.headerMode, tpl.headerPages, page.no, total)
-      const footerShown = visibleOn(tpl.footerMode, tpl.footerPages, page.no, total)
-
-      // الصفحة الأولى تحتفظ دائماً بمنطقتين للتحرير (باهتتان إن لم تظهرا في الطباعة)
-      if (headerShown || page.no === 1) pg.append(zone('header', 'الترويسة', tpl.headerH, !headerShown))
-
-      const content = document.createElement('div')
-      content.className = 'pd-content'
-      page.chunks.forEach((chunk) => content.append(chunkNode(chunk)))
-      pg.append(content)
-
-      if (footerShown || page.no === 1) pg.append(zone('footer', 'التذييل', tpl.footerH, !footerShown))
-
-      paper.append(pg)
-      paper.insertAdjacentHTML('beforeend', BRAND_HTML)
-      papers.append(paper)
     }
 
     renderWatermark()
     renderItems()
+    fillGoto()
+  }
+
+  // رمز الورقة (A1، A2 ...) في هامش الورقة العلوي ليسهل تجميع الأوراق
+  function tileNode(text) {
+    const node = document.createElement('div')
+    node.className = 'pd-tile'
+    node.textContent = text
+    // التنسيق داخل العنصر نفسه حتى يظهر في الطباعة وملف PDF دائماً
+    node.style.cssText =
+      'position:absolute;right:5mm;bottom:2.5mm;z-index:7;direction:ltr;unicode-bidi:isolate;' +
+      'font-family:"Segoe UI",Arial,sans-serif;font-size:7pt;letter-spacing:0.05em;color:#9aa3b2;'
+    return node
   }
 
   /* ---------- لوحة الأعمدة: إخفاء عمود أو تحديد عرضه بالمليمتر ---------- */
@@ -1039,11 +1287,27 @@ function buildDesigner(source) {
     const hint = document.createElement('p')
     hint.className = 'pd-hint'
     hint.textContent =
-      'ألغِ العلامة لحذف العمود من المطبوع. واكتب عرضه بالمليمتر في الخانة (الرقم الباهت هو العرض الحالي)، أو اتركها فارغة للتلقائي. يُحفظ هذا لهذا الكشف.'
+      'ألغِ العلامة لحذف العمود من المطبوع (أو مرّر الفأرة على عنوانه في الورقة واضغط ×). وعلامة «الجدول» تحذف أعمدته كلها مرة واحدة. واكتب عرضه بالمليمتر في الخانة (الرقم الباهت هو العرض الحالي)، أو اتركها فارغة للتلقائي. يُحفظ هذا لهذا الكشف.'
     colsBox.append(hint)
 
-    source.tables.forEach((table) => {
-      for (const label of columnLabels(table)) {
+    source.tables.forEach((table, t) => {
+      const labels = columnLabels(table)
+      if (source.tables.length > 1) {
+        const head = document.createElement('label')
+        head.className = 'pd-colrow pd-colgroup'
+        const all = document.createElement('input')
+        all.type = 'checkbox'
+        all.dataset.table = String(t)
+        const shown = labels.filter((label) => !prefs.hidden[label]).length
+        all.checked = shown > 0
+        all.indeterminate = shown > 0 && shown < labels.length
+        const name = document.createElement('span')
+        name.textContent = `الجدول ${t + 1}: ${labels.slice(0, 3).join('، ')}${labels.length > 3 ? '...' : ''}`
+        name.title = labels.join('، ')
+        head.append(all, name)
+        colsBox.append(head)
+      }
+      for (const label of labels) {
         const row = document.createElement('div')
         row.className = 'pd-colrow'
 
@@ -1069,6 +1333,19 @@ function buildDesigner(source) {
       }
     })
 
+    if ((source.signers ?? []).some((s) => s && (s.position || s.name))) {
+      const row = document.createElement('label')
+      row.className = 'pd-colrow pd-colgroup'
+      const check = document.createElement('input')
+      check.type = 'checkbox'
+      check.dataset.signers = '1'
+      check.checked = !prefs.hideSigners
+      const name = document.createElement('span')
+      name.textContent = 'خانات التواقيع (المحاسبون)'
+      row.append(check, name)
+      colsBox.append(row)
+    }
+
     const reset = document.createElement('button')
     reset.type = 'button'
     reset.className = 'btn btn-light pd-cols-reset'
@@ -1080,21 +1357,20 @@ function buildDesigner(source) {
   // الأرقام تُطبَّق عند الانتهاء من الكتابة (وليس مع كل رقم)
   colsBox.addEventListener('change', (e) => {
     const check = e.target.closest('[data-col]')
+    const group = e.target.closest('[data-table]')
     const width = e.target.closest('[data-colw]')
     const amount = e.target.closest('[data-amount]')
+    const signersCheck = e.target.closest('[data-signers]')
 
-    if (check) {
-      const label = check.dataset.col
-      if (check.checked) delete prefs.hidden[label]
-      else prefs.hidden[label] = true
-
-      // لا نسمح بحذف كل الأعمدة
-      const all = source.tables.flatMap((table) => columnLabels(table))
-      if (all.every((name) => prefs.hidden[name])) {
-        delete prefs.hidden[label]
-        check.checked = true
-        return showToast('يجب أن يبقى عمود واحد على الأقل', 'delete')
+    if (signersCheck) {
+      prefs.hideSigners = !signersCheck.checked
+    } else if (check || group) {
+      const labels = check ? [check.dataset.col] : columnLabels(source.tables[Number(group.dataset.table)])
+      if (!setHidden(labels, !(check || group).checked)) {
+        renderColumnsPanel()
+        return
       }
+      renderColumnsPanel()
     } else if (width) {
       const value = num(width.value, 0)
       if (value >= 5) prefs.mm[width.dataset.colw] = value
@@ -1114,9 +1390,63 @@ function buildDesigner(source) {
     applyPage(true)
   })
 
+  // إخفاء أعمدة أو إظهارها (لا نسمح بحذف كل أعمدة كل الجداول)
+  function setHidden(labels, hide) {
+    const before = { ...prefs.hidden }
+    for (const label of labels) {
+      if (hide) prefs.hidden[label] = true
+      else delete prefs.hidden[label]
+    }
+    const all = source.tables.flatMap((table) => columnLabels(table))
+    if (all.every((name) => prefs.hidden[name])) {
+      prefs.hidden = before
+      showToast('يجب أن يبقى عمود واحد على الأقل', 'delete')
+      return false
+    }
+    return true
+  }
+
+  /* ---------- زر حذف العمود من المعاينة: مرّر الفأرة على عنوان العمود ثم اضغط × ---------- */
+  const colX = document.createElement('button')
+  colX.type = 'button'
+  colX.className = 'pd-colx'
+  colX.textContent = '×'
+  colX.hidden = true
+  overlay.append(colX)
+  let colXTimer = null
+  const hideColX = () => {
+    clearTimeout(colXTimer)
+    colXTimer = setTimeout(() => (colX.hidden = true), 250)
+  }
+
+  stage.addEventListener('pointerover', (e) => {
+    const th = e.target.closest('.pd-page th[data-pd-cols]')
+    if (!th || !editing()) return hideColX()
+    clearTimeout(colXTimer)
+    const r = th.getBoundingClientRect()
+    const labels = th.dataset.pdCols.split('\n')
+    colX.dataset.cols = th.dataset.pdCols
+    colX.title = `حذف العمود: ${labels.join('، ')}`
+    colX.style.left = `${r.left + 2}px`
+    colX.style.top = `${r.top + 2}px`
+    colX.hidden = false
+  })
+  stage.addEventListener('pointerleave', hideColX)
+  stage.addEventListener('scroll', () => (colX.hidden = true))
+  colX.addEventListener('pointerenter', () => clearTimeout(colXTimer))
+  colX.addEventListener('pointerleave', hideColX)
+  colX.addEventListener('click', () => {
+    colX.hidden = true
+    if (!setHidden(colX.dataset.cols.split('\n'), true)) return
+    savePrefs()
+    renderColumnsPanel()
+    applyPage(true)
+    showToast('حُذف العمود من الطباعة (تعيده من «أعمدة الجدول»)')
+  })
+
   colsBox.addEventListener('click', (e) => {
     if (!e.target.closest('.pd-cols-reset')) return
-    prefs = { hidden: {}, mm: {}, amountMm: 0 }
+    prefs = { hidden: {}, mm: {}, amountMm: 0, hideSigners: false }
     savePrefs()
     renderColumnsPanel()
     applyPage(true)
@@ -1136,18 +1466,20 @@ function buildDesigner(source) {
 
   /* ---------- تطبيق إعدادات الصفحة ---------- */
   function updateScaleBox() {
+    const fitTo = (width) => Math.min(2, Math.max(0.2, (stage.clientWidth - 48) / width))
     const z =
       zoomMode === 'fit'
-        ? Math.min(1.5, Math.max(0.2, (stage.clientWidth - 48) / sheet.offsetWidth))
-        : num(zoomMode, 1)
+        ? Math.min(1.5, fitTo(sheet.offsetWidth))
+        : zoomMode === 'page'
+          ? fitTo(pageSize(tpl)[0] * MM)
+          : num(zoomMode, 1)
     sheet.style.transform = `scale(${z})`
     scaleBox.style.width = `${sheet.offsetWidth * z}px`
     scaleBox.style.height = `${sheet.offsetHeight * z}px`
   }
 
   function applyPage(rebuild = true) {
-    const [pw] = pageSize(tpl)
-    sheet.style.width = `${pw}mm`
+    sizeSheet()
 
     const t = tpl.table
     inner.style.setProperty('--pd-fs', `${t.fontSize}pt`)
@@ -1349,7 +1681,7 @@ function buildDesigner(source) {
     if (group === 'table') {
       tpl.table[key] = value
       markDirty()
-      applyPage(['fontSize', 'wide', 'repeat', 'equalRows', 'keepDocs'].includes(key))
+      applyPage(['fontSize', 'wide', 'repeat', 'equalRows', 'keepDocs', 'keepTables'].includes(key))
       return
     }
 
@@ -1425,6 +1757,45 @@ function buildDesigner(source) {
   q('.pd-zoom').addEventListener('change', (e) => {
     zoomMode = e.target.value
     updateScaleBox()
+  })
+
+  /* ---------- الانتقال إلى صفحة وتكبيرها ---------- */
+  const gotoSelect = q('.pd-goto')
+  function fillGoto() {
+    const list = [...inner.querySelectorAll('.pd-page')]
+    gotoSelect.innerHTML = list
+      .map((pg) => {
+        const no = pg.dataset.no
+        const text = pg.dataset.tile ? `${pg.dataset.tile} · صفحة ${no}` : `صفحة ${no}`
+        return `<option value="${no}">${text} من ${pg.dataset.total}</option>`
+      })
+      .join('')
+  }
+
+  // يمرّر المعاينة حتى تظهر الصفحة في أعلى الشاشة، ويميّزها لحظة
+  function scrollToPage(no) {
+    const paper = inner.querySelector(`.pd-page[data-no="${no}"]`)?.closest('.pd-paper')
+    if (!paper) return
+    const pr = paper.getBoundingClientRect()
+    const sr = stage.getBoundingClientRect()
+    stage.scrollBy({ left: pr.left - sr.left - 20, top: pr.top - sr.top - 16, behavior: 'smooth' })
+    paper.classList.remove('pd-flash')
+    void paper.offsetWidth
+    paper.classList.add('pd-flash')
+    gotoSelect.value = String(no)
+  }
+
+  gotoSelect.addEventListener('change', (e) => scrollToPage(e.target.value))
+
+  // نقرتان على أي صفحة: تكبيرها لتملأ الشاشة، ونقرتان مرة أخرى: العودة لعرض كل الصفحات
+  stage.addEventListener('dblclick', (e) => {
+    if (e.target.closest('.pd-item')) return
+    const page = e.target.closest('.pd-paper')?.querySelector('.pd-page')
+    if (!page) return
+    zoomMode = zoomMode === 'page' ? 'fit' : 'page'
+    q('.pd-zoom').value = zoomMode
+    updateScaleBox()
+    requestAnimationFrame(() => scrollToPage(page.dataset.no))
   })
 
   /* ---------- حفظ التصاميم وحذفها ---------- */
@@ -1677,6 +2048,34 @@ function buildDesigner(source) {
     renderProps()
   }
 
+  // سحب خانات التواقيع للأعلى والأسفل فقط (في وضع التحرير)
+  stage.addEventListener('pointerdown', (e) => {
+    const box = editing() && !e.target.closest('.pd-item') ? e.target.closest('.pd-signers') : null
+    if (!box) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    const pxPerMm = (box.getBoundingClientRect().width / box.offsetWidth) * MM
+    const startY = e.clientY
+    const startMm = Math.max(0, num(tpl.signY, 8))
+    let value = startMm
+    box.classList.add('pd-dragging')
+    const move = (ev) => {
+      value = Math.max(0, Math.min(250, round(startMm + (ev.clientY - startY) / pxPerMm)))
+      box.style.marginTop = `${value}mm`
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      box.classList.remove('pd-dragging')
+      if (value === startMm) return
+      tpl.signY = value
+      markDirty()
+      applyPage(true) // قد تنتقل الخانات إلى صفحة جديدة
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  })
+
   stage.addEventListener('pointerdown', (e) => {
     if (!editing()) return
     const node = e.target.closest('.pd-item')
@@ -1760,6 +2159,7 @@ function buildDesigner(source) {
       paper.style.cssText = `width:${pw}mm;height:${ph - 0.3}mm;padding:${tpl.margin}mm`
       paper.append(node)
       paper.insertAdjacentHTML('beforeend', BRAND_HTML)
+      if (page.dataset.mark) paper.append(tileNode(page.dataset.mark))
       copy.append(paper)
     })
 
@@ -1769,6 +2169,22 @@ function buildDesigner(source) {
 @page { size: ${pw}mm ${ph}mm; margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; }
 </style></head><body>${copy.outerHTML}</body></html>`
+
+    // في البرنامج (Electron): معاينة PDF حقيقية بدل نافذة ويندوز التي لا تعرض الصفحات
+    if (window.desktopApp?.printPreview) {
+      const button = q('.pd-print')
+      button.disabled = true
+      showToast('جارٍ تجهيز معاينة الطباعة...')
+      try {
+        await window.desktopApp.printPreview(html, source.title)
+        return
+      } catch (error) {
+        console.error(error)
+        showToast('تعذّرت المعاينة، ستُفتح نافذة الطباعة مباشرة', 'delete')
+      } finally {
+        button.disabled = false
+      }
+    }
 
     const frame = document.createElement('iframe')
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0'

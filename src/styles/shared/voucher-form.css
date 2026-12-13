@@ -36,6 +36,7 @@
 .voucher-form .span-2 {
   grid-column: span 2;
 }
+
 .voucher-form .span-4 {
   grid-column: span 4;
 }
@@ -151,11 +152,21 @@
 .balance-note {
   font-weight: 700;
 }
+
 .balance-note.ok {
   color: #1e8449;
 }
+
 .balance-note.bad {
   color: var(--danger);
+}
+
+/* المبلغ كتابة تحت المجاميع */
+.amount-words {
+  flex-basis: 100%;
+  margin: 0;
+  color: #34495e;
+  font-weight: 600;
 }
 
 .voucher-actions {
