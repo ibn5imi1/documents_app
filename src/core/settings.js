@@ -138,3 +138,22 @@ export function removeItem(kind, id) {
 window.addEventListener("data-refreshed", applySettings);
 
 applySettings(); // عند فتح البرنامج
+
+/* ================== شعار القسم ================== */
+// يُحفظ مع القسم نفسه (setting-departments) فيدخل في النسخة الاحتياطية تلقائياً
+export function getDepartment(id) {
+  return (
+    getItems("departments").find((d) => String(d.id) === String(id)) ?? null
+  );
+}
+
+export function setDepartmentLogo(id, logo) {
+  const items = getItems("departments");
+  const item = items.find((d) => String(d.id) === String(id));
+  if (!item) return false;
+  if (logo) item.logo = logo;
+  else delete item.logo;
+  saveRows(STORE.departments, "all", items);
+  window.dispatchEvent(new Event("dept-logo-changed"));
+  return true;
+}

@@ -363,7 +363,7 @@
   align-items: flex-start;
 }
 
-.pd-band>.pd-paper {
+.pd-band > .pd-paper {
   flex: none;
 }
 
@@ -373,10 +373,11 @@
 }
 
 @keyframes pd-flash {
-
   0%,
   40% {
-    box-shadow: 0 0 0 4px #2d8bde, 0 4px 22px rgba(0, 0, 0, 0.3);
+    box-shadow:
+      0 0 0 4px #2d8bde,
+      0 4px 22px rgba(0, 0, 0, 0.3);
   }
 
   100% {
@@ -425,4 +426,38 @@
 .pd-edit .pd-signers.pd-dragging {
   outline-color: #2d8bde;
   background: rgba(60, 130, 220, 0.05);
+}
+/* لوحة «خانات التواقيع»: منصب + اسم + حذف في كل صف */
+.pd-signrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 22px;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.pd-signrow input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+
+.pd-signdel {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fde2e7;
+  color: #e11d48;
+  font-size: 15px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.pd-signdel:hover {
+  background: #e11d48;
+  color: #fff;
 }

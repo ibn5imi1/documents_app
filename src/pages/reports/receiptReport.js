@@ -32,7 +32,7 @@ el.innerHTML = `
       <input class="r-value" type="text" autocomplete="off" /></label>
     <label class="field field-method hidden"><span>الطريقة</span>
       <select class="r-method">
-        <option value="cash">نقد (من الصندوق)</option>
+        <option value="cash">نقد</option>
         <option value="cheque">صك</option>
         <option value="transfer">حوالة</option>
       </select></label>

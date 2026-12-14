@@ -71,17 +71,17 @@ el.innerHTML = `
 
     <!-- قيد إثبات الإيرادات: يُملأ من وصولات القبض في الفترة المحددة -->
     <div class="revenue-box span-4 hidden">
-      <p class="revenue-title">البحث في وصولات القبض</p>
+      <p class="revenue-title">استيراد وصولات القبض</p>
       <div class="revenue-fields">
         <div class="field"><span>من تاريخ <em class="req">*</em></span>
           <div class="host-rev-from"></div></div>
         <div class="field"><span>إلى تاريخ <em class="req">*</em></span>
           <div class="host-rev-to"></div></div>
         <div class="field revenue-action">
-          <button class="btn btn-primary btn-rev-fetch" type="button">بحث</button>
+          <button class="btn btn-primary btn-rev-fetch" type="button">استيراد وصولات القبض</button>
         </div>
       </div>
-      <p class="revenue-hint">تُجمع مبالغ وصولات القبض (بعملة المستند) لكل حساب في الدائن، ويُكتب البيان ورقم السند وتاريخه تلقائياً. اكتب الحسابات المدينة (حساب أو أكثر) في الجدول بالأسفل، وتبقى كما هي عند إعادة البحث.</p>
+      <p class="revenue-hint">تُجمع مبالغ وصولات القبض (بعملة المستند) لكل حساب في الدائن، ويُكتب البيان ورقم السند وتاريخه تلقائياً. اكتب الحسابات المدينة (حساب أو أكثر) في الجدول بالأسفل، وتبقى كما هي عند إعادة الاستيراد.</p>
     </div>
 
     <label class="field"><span>رقم السند</span>
@@ -307,10 +307,20 @@ autoClose.addEventListener("change", () => {
 });
 /* ================== قيد إثبات الإيرادات (من وصولات القبض) ================== */
 const RECEIPT_STORE = "receipt-vouchers"; // وصولات القبض (نفس مفتاح receipt.js)
-const revFrom = createDateField();
-const revTo = createDateField();
+const revFrom = createDateField({ onChange: () => syncRevenueTitle() });
+const revTo = createDateField({ onChange: () => syncRevenueTitle() });
 $(".host-rev-from", el).appendChild(revFrom.el);
 $(".host-rev-to", el).appendChild(revTo.el);
+
+// العنوان يعرض الفترة المختارة: «استيراد وصولات القبض من ... إلى ...»
+function syncRevenueTitle() {
+  const from = revFrom.getValue();
+  const to = revTo.getValue();
+  $(".revenue-title", el).textContent =
+    "استيراد وصولات القبض" +
+    (from ? ` من ${formatDate(from)}` : "") +
+    (to ? ` إلى ${formatDate(to)}` : "");
+}
 
 const isRevenue = () => typeSelect.value === REVENUE_TYPE;
 

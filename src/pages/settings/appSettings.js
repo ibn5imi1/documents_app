@@ -8,6 +8,13 @@ import {
   hasAccount,
 } from "../../core/storage.js";
 import {
+  exportFiles,
+  importFiles,
+  pruneFiles,
+  listBackupFiles,
+} from "../../core/fileStore.js";
+import { formatSize } from "../../core/fileTypes.js";
+import {
   BACKUP_EXT,
   encryptBackup,
   inspectBackup,
@@ -82,6 +89,7 @@ el.innerHTML = `
         <div class="as-backup-item">
           <b>حفظ نسخة احتياطية</b>
           <span>ينزّل ملفاً مشفّراً فيه كل المستندات والدليل والإضافات وتصاميم الطباعة.</span>
+          <label class="as-check as-files-check hidden"><input class="as-with-files" type="checkbox" checked /> <span class="as-files-label"></span></label>
           <label class="as-check"><input class="as-lock" type="checkbox" /> حماية إضافية بكلمة سر (اختياري)</label>
           <div class="as-lock-fields hidden">
             <input class="as-lock-pass" type="password" autocomplete="new-password" placeholder="كلمة سر النسخة" />
@@ -226,19 +234,26 @@ $(".as-export", el).addEventListener("click", async () => {
   }
 
   const now = new Date();
+  const data = exportAllData();
   const backup = {
     app: BACKUP_APP,
     version: 1,
     exportedAt: now.toISOString(),
     orgName: getOrgProfile().orgName,
-    data: exportAllData(),
+    data,
   };
 
+  const exportBtn = $(".as-export", el);
+  exportBtn.disabled = true;
   let blob;
   try {
+    // ملفات «الأوليات» (Excel، Word، PDF...) داخل النسخة نفسها
+    if ($(".as-with-files", el).checked) backup.files = await exportFiles(data);
     blob = await encryptBackup(backup, password);
   } catch {
     return showError(".as-export-error", "تعذّر تشفير النسخة الاحتياطية");
+  } finally {
+    exportBtn.disabled = false;
   }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -270,6 +285,15 @@ function extractData(json) {
 
 let lockedBytes = null;
 let pendingName = "";
+let pendingFiles = null; // ملفات «الأوليات» الموجودة في النسخة
+
+const filesOf = (json) =>
+  json &&
+  json.app === BACKUP_APP &&
+  json.files &&
+  typeof json.files === "object"
+    ? json.files
+    : null;
 
 function showChoice(data) {
   pending = data;
@@ -278,8 +302,10 @@ function showChoice(data) {
     (sum, rows) => sum + rows.length,
     0,
   );
+  const fileCount = Object.keys(pendingFiles ?? {}).length;
   $(".as-import-info", el).textContent =
-    `الملف: ${pendingName} — فيه ${records} سجل.`;
+    `الملف: ${pendingName} — فيه ${records} سجل` +
+    (fileCount ? ` و${fileCount} ملف من «الأوليات».` : ".");
   $(".as-account-hint", el).textContent = hasAccount(data)
     ? "عند الحذف والاستبدال يصبح الدخول باسم المستخدم وكلمة المرور الموجودين في النسخة المستوردة. الإضافة فوق الحالية تُبقي حسابك الحالي."
     : "هذه النسخة قديمة ولا تحتوي على حساب دخول، لذلك يبقى اسم المستخدم وكلمة المرور الحاليان في الحالتين.";
@@ -320,6 +346,7 @@ importFile.addEventListener("change", async () => {
       ? await decryptBackup(bytes)
       : JSON.parse(new TextDecoder().decode(bytes));
     data = extractData(json);
+    pendingFiles = filesOf(json);
   } catch {
     data = null;
   }
@@ -338,6 +365,7 @@ async function unlock() {
     return showError(".as-unlock-error", "كلمة السر غير صحيحة");
   }
   const data = extractData(json);
+  pendingFiles = filesOf(json);
   if (!data) {
     dialog.close();
     return badFile();
@@ -352,7 +380,9 @@ $(".as-unlock-pass", el).addEventListener("keydown", (e) => {
 
 async function runImport(how) {
   const data = pending;
+  const files = pendingFiles;
   pending = null;
+  pendingFiles = null;
   dialog.close();
   if (!data) return;
   const withAccount = how === "replace" && hasAccount(data);
@@ -366,6 +396,15 @@ async function runImport(how) {
 
   try {
     await importAllData(data, how);
+    // ملفات «الأوليات»: نرجعها إلى الجهاز، وعند الاستبدال نحذف الملفات القديمة غير المستعملة
+    const failed = await importFiles(files);
+    if (how === "replace") {
+      await pruneFiles(listBackupFiles(exportAllData()).map((f) => f.id)).catch(
+        () => {},
+      );
+    }
+    if (failed)
+      showToast(`تعذّر استرجاع ${failed} ملف من «الأوليات»`, "delete");
     fillForms();
     window.dispatchEvent(new Event("profile-changed"));
     const msg =
@@ -400,8 +439,18 @@ function fillForms() {
   username.value = account.username;
 }
 
+// خيار تضمين ملفات «الأوليات» مع حجمها الكلي
+function renderFilesOption() {
+  const files = listBackupFiles(exportAllData());
+  const total = files.reduce((sum, f) => sum + f.size, 0);
+  $(".as-files-check", el).classList.toggle("hidden", !files.length);
+  $(".as-files-label", el).textContent =
+    `تضمين ملفات «الأوليات» (${files.length} ملف، ${formatSize(total)})`;
+}
+
 function render() {
   fillForms();
+  renderFilesOption();
 }
 
 function reset() {

@@ -2,7 +2,7 @@
 // تشغّل الخادم المحلي (server/server.js) ثم تفتح نافذة البرنامج عليه
 import { app, BrowserWindow, shell, ipcMain, dialog } from "electron";
 import path from "node:path";
-import { writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir, copyFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -131,12 +131,58 @@ if (!app.requestSingleInstanceLock()) {
     return true;
   });
 
+  // ===== ملفات «الأوليات» =====
+  // الملفات محفوظة في مجلد البيانات (data/files) باسم رقمها فقط
+  const attachmentPath = (id) => {
+    if (!/^[A-Za-z0-9_-]+$/.test(String(id))) throw new Error("bad id");
+    return path.join(process.env.DOCS_DATA_DIR, "files", String(id));
+  };
+
+  // فتح الملف بالبرنامج الافتراضي في ويندوز (Excel، Word، عارض PDF، الصور...)
+  // نفتح نسخة باسمها الحقيقي في مجلد مؤقت حتى يعرف ويندوز نوعها، ويبقى الأصل سليماً
+  ipcMain.handle("open-attachment", async (_event, { id, fileName }) => {
+    const dir = path.join(
+      app.getPath("temp"),
+      "docs-flow-files",
+      `${Date.now()}`,
+    );
+    await mkdir(dir, { recursive: true });
+    const target = path.join(dir, safeName(fileName, "file"));
+    await copyFile(attachmentPath(id), target);
+    const error = await shell.openPath(target);
+    if (error) throw new Error(error);
+    return true;
+  });
+
+  // تحميل الملف: «حفظ باسم» ثم نسخه (بدون علامة "قادم من الإنترنت")
+  ipcMain.handle("save-attachment", async (event, { id, fileName }) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const { canceled, filePath } = await dialog.showSaveDialog(owner, {
+      defaultPath: path.join(
+        app.getPath("downloads"),
+        safeName(fileName, "file"),
+      ),
+    });
+    if (canceled || !filePath) return null;
+    await copyFile(attachmentPath(id), filePath);
+    return filePath;
+  });
+
   app.on("window-all-closed", () => app.quit());
 }
 
 // اسم ملف صالح في ويندوز
-function safeName(name) {
-  return String(name || "print").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80).trim() || "print";
+function safeName(name, fallback = "print") {
+  const clean = String(name || fallback)
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .trim();
+  // نُبقي امتداد الملف (مثل .xlsx) عند تقصير الاسم الطويل
+  const ext = path.extname(clean).slice(0, 12);
+  const base = clean
+    .slice(0, clean.length - ext.length)
+    .slice(0, 80)
+    .trim();
+  return (base || fallback) + ext;
 }
 
 // ننتظر قليلاً حتى يبدأ الخادم ثم نفتح الصفحة

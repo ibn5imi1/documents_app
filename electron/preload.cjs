@@ -11,6 +11,12 @@ contextBridge.exposeInMainWorld("desktopApp", {
   printPreview: (html, title) =>
     ipcRenderer.invoke("print-preview", { html, title }),
 
+  // ملفات «الأوليات»: فتحها بالبرنامج الافتراضي في ويندوز، أو حفظ نسخة منها
+  openAttachment: (id, fileName) =>
+    ipcRenderer.invoke("open-attachment", { id, fileName }),
+  saveAttachment: (id, fileName) =>
+    ipcRenderer.invoke("save-attachment", { id, fileName }),
+
   // التحكم بالنافذة من شريط العنوان المخصص
   window: {
     minimize: () => ipcRenderer.send("window-control", "minimize"),

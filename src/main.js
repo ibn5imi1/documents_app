@@ -27,7 +27,10 @@ import monthlyTotals from "./pages/balance/monthlyTotals.js";
 import trialAnnualBefore from "./pages/balance/annualBeforeClosing.js";
 import trialAnnualAfter from "./pages/balance/annualAfterClosing.js";
 import addPosition from "./pages/settings/positions.js";
+import addFixedSigners from "./pages/settings/fixedSigners.js"; // التواقيع الثابتة في الطباعة
 import appSettings from "./pages/settings/appSettings.js"; // صفحة الإعدادات
+import awwaliyat from "./pages/awwaliyat/awwaliyat.js"; // «الأوليات»: ملفات كل قسم
+import { initDeptSidebar } from "./core/deptSidebar.js"; // شعار القسم وملفاته في القائمة الجانبية
 import { checkLogin, getOrgProfile } from "./core/appProfile.js";
 import { attachPrintButtons } from "./core/printDesigner.js";
 import "./core/forgotPassword.js"; // «نسيت كلمة المرور؟» في شاشة الدخول
@@ -51,7 +54,9 @@ const PAGES = [
   addDepartment,
   addEntryType,
   addPosition,
+  addFixedSigners,
   appSettings,
+  awwaliyat,
 ];
 
 // خاص للطباعة: يربط كل صفحة بزر الطباعة الخاص بها (إن وُجد)
@@ -69,6 +74,7 @@ for (const page of PAGES) {
 }
 
 initNavClick(); // القوائم تُفتح بالضغط
+initDeptSidebar(); // شعار القسم و«الأوليات» أعلى القائمة الجانبية
 
 /* ================== التنقل ================== */
 function showScreen(id) {
@@ -118,12 +124,20 @@ fillDeptSelect();
 
 deptSelect.addEventListener("change", () => {
   state.dept = deptSelect.value;
+  window.dispatchEvent(new Event("dept-changed"));
+  // «الأوليات» خاصة بكل قسم: عند اختيار «الكل» نرجع للصفحة الرئيسية
+  if (state.dept === "all" && currentPageId === "page-awwaliyat") {
+    return showPage("page-home");
+  }
   pageMap[currentPageId]?.render();
 });
 
 // عند إضافة قسم أو حذفه (أو أي إضافة): نحدّث القائمة والصفحة المفتوحة
 window.addEventListener("settings-changed", () => {
   fillDeptSelect();
+  if (state.dept === "all" && currentPageId === "page-awwaliyat") {
+    return showPage("page-home");
+  }
   pageMap[currentPageId]?.render();
 });
 
@@ -162,6 +176,7 @@ $("#login-form").addEventListener("submit", async (e) => {
   $("#login-error").textContent = "";
   state.user = { username: user.username, name: user.name };
   state.dept = deptSelect.value;
+  window.dispatchEvent(new Event("dept-changed"));
   PAGES.forEach((p) => p.reset?.()); // نماذج نظيفة باسم المحاسب الحالي
   showScreen("main-layout");
   showPage("page-home"); // الصفحة البيضاء أولاً

@@ -9,6 +9,7 @@ import { createAccountPicker } from "../../core/accountPicker.js";
 import { createLoader, nextFrame } from "../../core/loader.js";
 import { exportToExcel } from "../../core/excelExport.js";
 import { openPrintDesignerWith } from "../../core/printDesigner.js";
+import { fixedSignersForPrint } from "../../core/fixedSigners.js";
 import { STORE_KEY as PAYMENT_STORE } from "../documents/payment.js";
 import {
   STORE_KEY as JOURNAL_STORE,
@@ -654,6 +655,8 @@ function printLedger() {
         : []),
     ],
     tables,
+    // التواقيع الثابتة من «إضافات ← التواقيع الثابتة» (تُعدَّل أو تُحذف في المصمم)
+    signers: fixedSignersForPrint(),
   });
 }
 

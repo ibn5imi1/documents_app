@@ -1,4 +1,5 @@
 import { exportAllData } from "./storage.js";
+import { exportFiles } from "./fileStore.js";
 import { BACKUP_EXT, encryptBackup } from "./backupCrypto.js";
 import { getOrgProfile, resetAccountToDefault } from "./appProfile.js";
 
@@ -33,12 +34,14 @@ function backupName(now) {
 }
 
 async function makeBackup(now) {
+  const data = exportAllData();
   return encryptBackup({
     app: BACKUP_APP,
     version: 1,
     exportedAt: now.toISOString(),
     orgName: getOrgProfile().orgName,
-    data: exportAllData(),
+    data,
+    files: await exportFiles(data), // ملفات «الأوليات»
   });
 }
 
