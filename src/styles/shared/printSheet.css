@@ -110,6 +110,12 @@
   font-weight: bold;
 }
 
+/* صفوف العنوان فوق عناوين الأعمدة (مثل اسم الحساب في سجل الأستاذ): بلا تظليل */
+.pd-table thead tr[data-pd-caption] th {
+  background: #fff;
+  color: #000;
+}
+
 .pd-table tfoot td {
   font-weight: bold;
   background: #f3f3f3;

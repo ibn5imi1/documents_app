@@ -182,9 +182,15 @@ function writeSaved(list) {
 }
 
 /* ================== المصدر: ما يُطبع من الصفحة ================== */
+// صف «عنوان» داخل رأس الجدول (data-pd-caption)، مثل بيانات الحساب في سجل الأستاذ:
+// يظهر فوق عناوين الأعمدة ويتكرر معها، لكنه ليس عنوان عمود (لا يدخل في أسماء الأعمدة ولا حذفها)
+const isCaptionRow = (row) => row.hasAttribute("data-pd-caption");
+const headerRows = (table) =>
+  table.tHead ? [...table.tHead.rows].filter((row) => !isCaptionRow(row)) : [];
+
 function dropActionColumns(table) {
-  const headRows = table.tHead?.rows;
-  if (!headRows || headRows.length !== 1) return;
+  const headRows = headerRows(table);
+  if (headRows.length !== 1) return;
 
   const index = [...headRows[0].cells].findIndex((cell) =>
     /^\s*(إجراءات|إجراء|خيارات)\s*$/.test(cell.textContent),
@@ -302,7 +308,7 @@ const COL_CAP = 80 * MM; // أقصى عرض نحسبه للعمود الواحد
 
 // عدد الأعمدة + «الكتل» التي لا تنفصل (العمود مع الأعمدة الفرعية تحته، مثل مدين ودائن)
 function columnInfo(table) {
-  const headRows = table.tHead ? [...table.tHead.rows] : [];
+  const headRows = headerRows(table);
   let first = headRows[0] ?? table.tBodies[0]?.rows[0];
   if (headRows.length > 1 && headRows[0].cells.length === 1)
     first = headRows[1];
@@ -323,7 +329,7 @@ function columnLabels(table) {
   const { n } = columnInfo(table);
   const parts = Array.from({ length: n }, () => []);
   const carry = [];
-  for (const row of table.tHead ? table.tHead.rows : []) {
+  for (const row of headerRows(table)) {
     let pos = 0;
     for (const cell of row.cells) {
       while (carry[pos] > 0) pos++;
@@ -396,7 +402,8 @@ function buildSlice(table, cols) {
         if (kept) {
           const copy = cell.cloneNode(true);
           copy.colSpan = kept;
-          if (!cols.has(pos)) copy.textContent = "\u00a0"; // الجزء الذي بدأ في ورقة سابقة
+          // الجزء الذي بدأ في ورقة سابقة (صف العنوان يبقى نصه في كل ورقة)
+          if (!cols.has(pos) && !isCaptionRow(row)) copy.textContent = "\u00a0";
           newRow.append(copy);
         }
         const rowSpan = cell.rowSpan || 1;
@@ -1027,7 +1034,7 @@ function buildDesigner(source) {
   // يكتب على كل خلية عنوان أسماء الأعمدة التي تغطيها (لزر حذف العمود في المعاينة)
   function markHeadCols(table, labels) {
     const carry = [];
-    for (const row of table.tHead ? table.tHead.rows : []) {
+    for (const row of headerRows(table)) {
       let pos = 0;
       for (const cell of row.cells) {
         while (carry[pos] > 0) pos++;

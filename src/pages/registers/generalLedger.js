@@ -610,7 +610,7 @@ function exportLedger() {
 }
 
 /* ================== الطباعة ================== */
-// كل حساب جدول مستقل في مصمم الطباعة: أول سطر فيه بيانات الحساب، ثم الحركات، ثم المجموع والأرصدة
+// كل حساب جدول مستقل في مصمم الطباعة: بيانات الحساب فوق عناوين الأعمدة، ثم الحركات، ثم المجموع والأرصدة
 function printLedger() {
   if (!searched || !lastView?.blocks.length) {
     return showError("اعرض الكشف أولاً (لا توجد بيانات للطباعة)");
@@ -625,7 +625,8 @@ function printLedger() {
     const table = $(".ledger-table", sections[index]).cloneNode(true);
     // علامة للطباعة: تلغي عروض الأعمدة العامة (العمود الثاني 180px...) فيتسع الجدول لورقة واحدة
     table.dataset.print = "ledger";
-    // بيانات الحساب في أول الجدول: كل معلومة في سطر قصير مستقل
+    // بيانات الحساب في رأس الجدول فوق عناوين الأعمدة (المدين، الدائن...)، وتتكرر معها إن انقسم الجدول على صفحتين
+    // كل معلومة في سطر قصير مستقل
     // (سطر طويل يوسّع الجدول، وسطر بعدة أسطر يكبّر ارتفاع كل الصفوف المتساوية)
     const infoLines = [
       `اسم الحساب: ${block.closed ? `${block.name} (مغلق)` : block.name}`,
@@ -636,13 +637,15 @@ function printLedger() {
     ];
     const infoRows = infoLines.map((text) => {
       const tr = document.createElement("tr");
+      tr.dataset.pdCaption = "";
       const th = document.createElement("th");
       th.colSpan = 6;
       th.textContent = text;
       tr.append(th);
       return tr;
     });
-    table.tBodies[0].prepend(...infoRows);
+    const head = table.tHead ?? table.createTHead();
+    head.prepend(...infoRows);
     return table;
   });
 
