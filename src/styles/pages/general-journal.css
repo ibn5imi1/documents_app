@@ -1,6 +1,27 @@
 /* ===== سجل اليومية العامة ===== */
 .filter-box.journal-filter {
-  grid-template-columns: 1fr 1fr 1fr 1.3fr 1.1fr auto;
+  grid-template-columns: 1fr 1fr 1fr 1.3fr 1.1fr auto auto;
+}
+
+/* خانة «المستوى الأحادي»: العنوان على نفس سطر عناوين الحقول المجاورة،
+   والمربع في منتصف ارتفاع الحقول */
+.journal-filter .g-single-field {
+  align-self: stretch;
+}
+
+.journal-filter .g-single-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.journal-filter .g-single {
+  width: 18px;
+  height: 18px;
+  margin: 0;
 }
 
 /* الجدول أعرض من الشاشة: السكرول الأفقي يظهر داخل .table-wrap */

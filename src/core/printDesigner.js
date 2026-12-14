@@ -1,4 +1,4 @@
-// مصمم الطباعة: معاينة + تصميم الترويسة والتذييل + حفظ التصاميم وإعادة استعمالها
+// مصمم الطباعة: معاينة + تصميم الرأس والتذييل + حفظ التصاميم وإعادة استعمالها
 import "../styles/shared/printSheet.css";
 import "../styles/shared/printDesigner.css";
 import sheetCss from "../styles/shared/printSheet.css?inline";
@@ -146,7 +146,7 @@ function normalize(tpl) {
     ...tpl,
     table: { ...base.table, ...(tpl.table ?? {}) },
     watermark: { ...base.watermark, ...(tpl.watermark ?? {}) },
-    // عناصر «وسط الصفحة» القديمة تنتقل إلى الترويسة (العلامة المائية لها قسم خاص الآن)
+    // عناصر «وسط الصفحة» القديمة تنتقل إلى الرأس (العلامة المائية لها قسم خاص الآن)
     items: (Array.isArray(tpl.items) ? tpl.items : []).map((item) =>
       item.zone === "page" ? { ...item, zone: "header" } : item,
     ),
@@ -441,7 +441,7 @@ function parsePages(text) {
   return pages;
 }
 
-// هل تظهر الترويسة/التذييل في الصفحة رقم page من total؟
+// هل يظهر الرأس/التذييل في الصفحة رقم page من total؟
 function visibleOn(mode, pagesText, page, total) {
   if (mode === "none") return false;
   if (mode === "first") return page === 1;
@@ -580,26 +580,26 @@ function buildDesigner(source) {
           <select data-g="page" data-k="paper">${options(Object.keys(PAPERS).map((p) => [p, p]))}</select></label>
         <label class="pd-f">الاتجاه
           <select data-g="page" data-k="orientation">${options([
-            ["portrait", "طولي"],
-            ["landscape", "عرضي"],
-          ])}</select></label>
+    ["portrait", "طولي"],
+    ["landscape", "عرضي"],
+  ])}</select></label>
         <label class="pd-f">الهامش (مم)
           <input data-g="page" data-k="margin" data-t="num" type="number" min="0" max="40" step="1" /></label>
-        <label class="pd-f">ارتفاع الترويسة (مم)
+        <label class="pd-f">ارتفاع الرأس (مم)
           <input data-g="page" data-k="headerH" data-t="num" type="number" min="0" max="150" step="1" /></label>
         <label class="pd-f">ارتفاع التذييل (مم)
           <input data-g="page" data-k="footerH" data-t="num" type="number" min="0" max="100" step="1" /></label>
         <label class="pd-f">التكبير
           <select class="pd-zoom">${options([
-            ["fit", "ملاءمة"],
-            ["page", "صفحة واحدة"],
-            ["0.5", "50%"],
-            ["0.75", "75%"],
-            ["1", "100%"],
-            ["1.25", "125%"],
-            ["1.5", "150%"],
-            ["2", "200%"],
-          ])}</select></label>
+    ["fit", "ملاءمة"],
+    ["page", "صفحة واحدة"],
+    ["0.5", "50%"],
+    ["0.75", "75%"],
+    ["1", "100%"],
+    ["1.25", "125%"],
+    ["1.5", "150%"],
+    ["2", "200%"],
+  ])}</select></label>
         <label class="pd-f">الذهاب إلى
           <select class="pd-goto"></select></label>
       </div>
@@ -611,22 +611,22 @@ function buildDesigner(source) {
           <h4>إضافة عنصر</h4>
           <label class="pd-pf">أضفه في
             <select class="pd-add-zone">${options([
-              ["header", "الترويسة"],
-              ["footer", "التذييل"],
-            ])}</select></label>
+    ["header", "الرأس"],
+    ["footer", "التذييل"],
+  ])}</select></label>
           <div class="pd-btns" style="margin-top:8px">
             <button class="btn btn-light pd-add-text" type="button">+ نص</button>
             <button class="btn btn-light pd-add-image" type="button">+ صورة / لوغو</button>
             <button class="btn btn-light pd-add-line" type="button">+ خط</button>
           </div>
           <input class="pd-file" type="file" accept="image/*" hidden />
-          <p class="pd-hint">اسحب العنصر داخل الترويسة أو التذييل لتحريكه، واسحب المربع الأزرق في زاويته لتغيير عرضه.</p>
+          <p class="pd-hint">اسحب العنصر داخل الرأس أو التذييل لتحريكه، واسحب المربع الأزرق في زاويته لتغيير عرضه.</p>
         </div>
         <div class="pd-box pd-props"></div>
         <div class="pd-box">
-          <h4>تكرار الترويسة والتذييل</h4>
+          <h4>تكرار الرأس والتذييل</h4>
           <div class="pd-grid">
-            <label class="pd-pf wide">الترويسة
+            <label class="pd-pf wide">الرأس
               <select data-g="page" data-k="headerMode">${options(REPEAT_OPTIONS)}</select></label>
             <label class="pd-pf wide pd-pages-input" data-for="header">أرقام الصفحات
               <input data-g="page" data-k="headerPages" type="text" autocomplete="off" placeholder="مثال: 1,3-5" /></label>
@@ -680,9 +680,9 @@ function buildDesigner(source) {
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="keepTables" data-t="bool" type="checkbox" /> عدم تقسيم الجدول بين صفحتين (ينتقل كاملاً للصفحة التالية، ولا يُقسم إلا إذا كان أطول من صفحة)</label>
             <label class="pd-pf wide">الجدول العريض
               <select data-g="table" data-k="wide">${options([
-                ["split", "نقل الأعمدة الزائدة إلى ورقة بجانبها (A1، A2 ...)"],
-                ["shrink", "تصغيره ليلائم عرض الصفحة"],
-              ])}</select></label>
+    ["split", "نقل الأعمدة الزائدة إلى ورقة بجانبها (A1، A2 ...)"],
+    ["shrink", "تصغيره ليلائم عرض الصفحة"],
+  ])}</select></label>
             <label class="pd-pf wide">أعمدة تتكرر في كل ورقة (من البداية)
               <input data-g="table" data-k="repeat" data-t="num" type="number" min="0" max="5" step="1" /></label>
           </div>
@@ -947,9 +947,9 @@ function buildDesigner(source) {
 
       const parts = plan
         ? plan.map((cols) => ({
-            node: buildSlice(working, cols),
-            cols: [...cols].sort((a, b) => a - b),
-          }))
+          node: buildSlice(working, cols),
+          cols: [...cols].sort((a, b) => a - b),
+        }))
         : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }];
 
       const group = parts.length > 1 ? groupSeq++ : null;
@@ -1147,7 +1147,7 @@ function buildDesigner(source) {
   // فتنقسم كل الأجزاء عند نفس الصفوف وتُطبع أوراقها متجاورة (A1 بجانبها A2 ...)
   function mergeGroups(parts) {
     const items = [];
-    for (let i = 0; i < parts.length; ) {
+    for (let i = 0; i < parts.length;) {
       const part = parts[i];
       if (part.group == null) {
         items.push(part);
@@ -1453,7 +1453,7 @@ function buildDesigner(source) {
 
         // الصفحة الأولى تحتفظ دائماً بمنطقتين للتحرير (باهتتان إن لم تظهرا في الطباعة)
         if (headerShown || page.no === 1)
-          pg.append(zone("header", "الترويسة", tpl.headerH, !headerShown));
+          pg.append(zone("header", "الرأس", tpl.headerH, !headerShown));
 
         const content = document.createElement("div");
         content.className = "pd-content";
@@ -1886,7 +1886,7 @@ function buildDesigner(source) {
     updateScaleBox();
   }
 
-  /* ---------- عناصر الترويسة والتذييل ---------- */
+  /* ---------- عناصر الرأس والتذييل ---------- */
   function buildItem(item, info) {
     const node = document.createElement("div");
     node.className = `pd-item pd-${item.type}`;
@@ -1965,9 +1965,9 @@ function buildDesigner(source) {
     const pos = `
       <label class="pd-pf">المنطقة
         <select data-k="zone">${options([
-          ["header", "الترويسة"],
-          ["footer", "التذييل"],
-        ])}</select></label>
+      ["header", "الرأس"],
+      ["footer", "التذييل"],
+    ])}</select></label>
       <label class="pd-pf">العرض (مم)
         <input data-k="w" data-t="num" type="number" step="0.5" min="3" /></label>
       <label class="pd-pf">المسافة من اليسار (مم)
@@ -1988,10 +1988,10 @@ function buildDesigner(source) {
           <input data-k="color" type="color" /></label>
         <label class="pd-pf">المحاذاة
           <select data-k="align">${options([
-            ["right", "يمين"],
-            ["center", "وسط"],
-            ["left", "يسار"],
-          ])}</select></label>
+        ["right", "يمين"],
+        ["center", "وسط"],
+        ["left", "يسار"],
+      ])}</select></label>
         <label class="pd-pf">الشفافية (0.05–1)
           <input data-k="opacity" data-t="num" type="number" min="0.05" max="1" step="0.05" /></label>
         <label class="pd-pf">الدوران (درجة)
@@ -2021,14 +2021,13 @@ function buildDesigner(source) {
     propsBox.innerHTML = `
       <h4>خصائص ${titles[item.type]}</h4>
       <div class="pd-grid">${specific}${pos}</div>
-      ${
-        item.type === "text"
-          ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {المؤسسة} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(
-              ctx.fields ?? {},
-            )
-              .map((k) => ` {${k}}`)
-              .join("")} فتُستبدل بالقيم الحالية.</p>`
-          : ""
+      ${item.type === "text"
+        ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {المؤسسة} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(
+          ctx.fields ?? {},
+        )
+          .map((k) => ` {${k}}`)
+          .join("")} فتُستبدل بالقيم الحالية.</p>`
+        : ""
       }
       <div class="pd-actions">
         <button class="btn btn-light pd-center-h" type="button">توسيط أفقي</button>
@@ -2301,7 +2300,7 @@ function buildDesigner(source) {
   });
 
   /* ---------- إضافة العناصر ---------- */
-  // المنطقة التي تُضاف إليها العناصر الجديدة: الترويسة أو التذييل
+  // المنطقة التي تُضاف إليها العناصر الجديدة: الرأس أو التذييل
   const addZone = () => q(".pd-add-zone").value;
   // العنصر الجديد في التذييل يُوضع تحت آخر عنصر موجود حتى لا يتراكب عليه
   const startY = (zone) => {
@@ -2688,7 +2687,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
       else frame.addEventListener("load", resolve, { once: true });
     });
     await Promise.all(
-      [...doc.images].map((img) => img.decode?.().catch(() => {})),
+      [...doc.images].map((img) => img.decode?.().catch(() => { })),
     );
 
     frame.contentWindow.focus();

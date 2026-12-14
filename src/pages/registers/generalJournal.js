@@ -33,7 +33,16 @@ const FIXED_COLUMNS = [
 const ROOT_COL_WIDTH = 130; // عرض كل عمود (مدين أو دائن) داخل مجموعة الجذر
 
 // الجذر = أول رقمين من رقم الدليل
-const rootOf = (accNumber) => String(accNumber ?? "").slice(0, 2);
+// «المستوى الأحادي»: الجذر = أول رقم فقط (1 الموجودات، 2 المطلوبات، 3 المصروفات، 4 الإيرادات)
+let rootLen = 2;
+const rootOf = (accNumber) => String(accNumber ?? "").slice(0, rootLen);
+const SINGLE_ROOTS = ["1", "2", "3", "4"];
+const SINGLE_NAMES = {
+  1: "الموجودات",
+  2: "المطلوبات",
+  3: "المصروفات",
+  4: "الإيرادات",
+};
 
 /* ================== مصادر السجل ================== */
 // كل نوع مستند له دالة تحوّل مستنداته إلى أسطر السجل.
@@ -146,6 +155,9 @@ el.innerHTML = `
         <option value="all">كل التفاصيل</option>
         <option value="many">من/الى مذكورين</option>
       </select></label>
+    <label class="field g-single-field"><span>المستوى الأحادي</span>
+      <span class="g-single-box"><input class="g-single" type="checkbox" />
+      تفعيل</span></label>
     <div class="filter-actions">
       <button class="btn btn-primary g-show" type="button">عرض</button>
       <button class="btn btn-light g-clear" type="button">مسح</button>
@@ -341,6 +353,8 @@ function search() {
 
   // السجل يعتمد على الفترة والسنة المالية معاً: لا يظهر إلا مستند تاريخه ضمن الفترة وفي السنة المالية المكتوبة
   const cancelled = mode === "cancelled";
+  const single = $(".g-single", el).checked;
+  rootLen = single ? 1 : 2;
   const entries = SOURCES.flatMap((load) =>
     load(accountName, cancelled),
   ).filter(
@@ -356,9 +370,14 @@ function search() {
   sortEntries(entries, $(".g-sort", el).value);
 
   // الجذور الموجودة في المستندات المعروضة: لكل جذر مجموعة أعمدة
+  // في المستوى الأحادي: تظهر الحسابات التي تبدأ بـ 1 أو 2 أو 3 أو 4 فقط
   const roots = [...new Set(entries.flatMap((e) => [...e.rootTotals.keys()]))]
+    .filter((root) => !single || SINGLE_ROOTS.includes(root))
     .sort(compareText)
-    .map((root) => ({ root, name: accounts.get(root) ?? root }));
+    .map((root) => ({
+      root,
+      name: accounts.get(root) ?? (single ? SINGLE_NAMES[root] : null) ?? root,
+    }));
 
   fiscalYear = year;
   lastView = { entries, roots };
@@ -457,6 +476,7 @@ function clearFilters() {
   $(".g-year", el).value = "";
   $(".g-sort", el).value = "date-asc";
   $(".g-detail", el).value = "all";
+  $(".g-single", el).checked = false;
   fromField.setValue("");
   toField.setValue("");
   showError("");
@@ -556,6 +576,9 @@ $(".g-sort", el).addEventListener("change", () => {
   if (searched) search();
 });
 $(".g-detail", el).addEventListener("change", () => {
+  if (searched) search();
+});
+$(".g-single", el).addEventListener("change", () => {
   if (searched) search();
 });
 
