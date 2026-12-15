@@ -50,7 +50,7 @@ el.innerHTML = `
   </div>
 
     <div class="voucher-form">
-    <label class="field"><span>القسم</span>
+    <label class="field"><span>الجهة المستفيدة</span>
       <input class="f-dept" type="text" readonly /></label>
     <label class="field"><span>رقم الوصل <em class="req">*</em></span>
       <input class="f-number" type="text" inputmode="numeric" autocomplete="off" /></label>
@@ -374,7 +374,7 @@ function setEditMode(doc) {
 /* ================== وصل جديد ================== */
 const deptLabel = () =>
   state.dept === "all"
-    ? "الكل (يظهر الوصل في جميع الأقسام)"
+    ? "الكل (يظهر الوصل في جميع الجهات المستفيدة)"
     : DEPARTMENTS[state.dept];
 
 function resetForm() {

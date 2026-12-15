@@ -548,7 +548,7 @@ $(".g-export", el).addEventListener("click", () => {
     sheetName: "سجل اليومية العامة",
     title: `سجل اليومية العامة${kind}`,
     notes: [
-      `القسم: ${DEPARTMENTS[state.dept]}`,
+      `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`,
       lastPeriod,
       $(".count", el).textContent,
     ].filter(Boolean),

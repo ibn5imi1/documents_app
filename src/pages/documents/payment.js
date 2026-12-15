@@ -501,7 +501,7 @@ function render() {
   refreshAccounts();
   $(".dept-badge", el).textContent =
     state.dept === "all"
-      ? "الكل: يظهر المستند في جميع الأقسام"
+      ? "الكل: يظهر المستند في جميع الجهات المستفيدة"
       : DEPARTMENTS[state.dept];
 
   // المستندات لكل قسم: عند تغيير القسم نبدأ مستنداً جديداً حتى لا يُحفظ في القسم الخطأ

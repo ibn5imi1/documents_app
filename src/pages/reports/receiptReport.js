@@ -547,7 +547,7 @@ $(".r-export", el).addEventListener("click", () => {
     sheetName: "كشف وصل قبض",
     title: "كشف وصل قبض",
     notes: [
-      `القسم: ${DEPARTMENTS[state.dept]}`,
+      `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`,
       lastPeriod,
       $(".count", el).textContent,
     ].filter(Boolean),

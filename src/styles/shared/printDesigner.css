@@ -461,3 +461,8 @@
   background: #e11d48;
   color: #fff;
 }
+
+/* مكان الشعار الفارغ (لا يوجد شعار محفوظ): يظهر في التحرير فقط */
+.pd-overlay:not(.pd-edit) .pd-logo-empty {
+  visibility: hidden;
+}

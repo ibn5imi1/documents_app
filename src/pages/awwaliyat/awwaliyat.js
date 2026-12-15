@@ -32,20 +32,20 @@ el.id = "page-awwaliyat";
 el.className = "page hidden";
 el.innerHTML = `
   <div class="aw-head">
-    <div class="aw-logo" title="شعار القسم"><img alt="" class="hidden" /><span class="aw-logo-letter"></span></div>
+    <div class="aw-logo" title="شعار الجهة المستفيدة"><img alt="" class="hidden" /><span class="aw-logo-letter"></span></div>
     <div class="aw-head-text">
       <h2 class="page-title">الأوليات</h2>
       <p class="aw-dept-name"></p>
     </div>
     <div class="aw-logo-actions">
-      <button class="btn btn-light aw-logo-pick" type="button">تغيير شعار القسم</button>
+      <button class="btn btn-light aw-logo-pick" type="button">تغيير شعار الجهة المستفيدة</button>
       <button class="btn btn-light aw-logo-clear" type="button">إزالة الشعار</button>
       <input class="aw-logo-file hidden" type="file" accept="image/*" />
     </div>
   </div>
 
   <div class="aw-all-msg hidden">
-    «الأوليات» خاصة بكل قسم. اختر قسماً من قائمة <b>القسم</b> في الأعلى لعرض ملفاته.
+    «الأوليات» خاصة بكل جهة مستفيدة. اختر جهة مستفيدة من قائمة <b>الجهة المستفيدة</b> في الأعلى لعرض ملفاتها.
   </div>
 
   <div class="aw-body">
@@ -129,7 +129,7 @@ $(".aw-logo-file", el).addEventListener("change", async (e) => {
     const logo = await readLogo(file, 256);
     setDepartmentLogo(state.dept, logo);
     renderLogo();
-    showToast("تم حفظ شعار القسم", "success");
+    showToast("تم حفظ شعار الجهة المستفيدة", "success");
   } catch {
     showToast("الملف ليس صورة صالحة", "delete");
   }
@@ -137,7 +137,7 @@ $(".aw-logo-file", el).addEventListener("change", async (e) => {
 $(".aw-logo-clear", el).addEventListener("click", () => {
   setDepartmentLogo(state.dept, "");
   renderLogo();
-  showToast("تمت إزالة شعار القسم", "delete");
+  showToast("تمت إزالة شعار الجهة المستفيدة", "delete");
 });
 
 /* ================== اختيار الملف ================== */
@@ -194,7 +194,7 @@ window.addEventListener("drop", (e) => e.preventDefault());
 async function add() {
   if (busy) return;
   showError("");
-  if (state.dept === "all") return showError("اختر قسماً أولاً");
+  if (state.dept === "all") return showError("اختر جهة مستفيدة أولاً");
   const name = cleanName(nameInput.value);
   if (!name) return showError("اكتب اسم الملف");
   if (!chosen) return showError("اختر الملف أولاً");
@@ -374,7 +374,7 @@ function render() {
   $(".aw-logo", el).classList.toggle("hidden", isAll);
   $(".aw-dept-name", el).textContent = isAll
     ? ""
-    : `قسم: ${DEPARTMENTS[state.dept]}`;
+    : `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`;
   if (isAll) return;
 
   renderLogo();

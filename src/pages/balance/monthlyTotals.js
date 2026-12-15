@@ -352,7 +352,7 @@ $(".tb-export", el).addEventListener("click", () => {
     sheetName: "الميزان الشهري (بالمجاميع)",
     title: "ميزان المراجعة الشهري (بالمجاميع)",
     notes: [
-      `القسم: ${DEPARTMENTS[state.dept]}`,
+      `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`,
       $(".count", el).textContent,
       $(".tb-check", el).textContent,
     ],

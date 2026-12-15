@@ -6,6 +6,7 @@ import { state, DEPARTMENTS } from "./state.js";
 import { loadRows, saveRows } from "./storage.js";
 import { showToast } from "./toast.js";
 import { getOrgProfile } from "./appProfile.js";
+import { getDepartment } from "./settings.js";
 import { amountToWords } from "./amountWords.js";
 import { FIXED_SIGNER_PAGES, fixedSignersForPrint } from "./fixedSigners.js";
 
@@ -75,6 +76,22 @@ const textItem = (extra) => ({
   ...extra,
 });
 
+// الشعار: عنصر خاص تُؤخذ صورته وقت الطباعة
+// «الكل» = شعار الكلية (من إعدادات البرنامج)، جهة مستفيدة = شعارها (وإن لم يكن لها شعار فشعار الكلية)
+const LOGO_SIZE = 24;
+const logoItem = (cw = 190, extra = {}) => ({
+  id: uid(),
+  zone: "header",
+  type: "logo",
+  source: "auto", // auto | org | dept
+  x: round(Math.max(0, cw - LOGO_SIZE)),
+  y: 2,
+  w: LOGO_SIZE,
+  h: LOGO_SIZE,
+  opacity: 1,
+  ...extra,
+});
+
 function defaultTemplate() {
   return {
     id: "default",
@@ -113,9 +130,10 @@ function defaultTemplate() {
       ratio: 1,
       w: 120,
     },
+    logoV: 1, // أُضيف الشعار لهذا التصميم (لا نعيد إضافته إذا حذفه المستخدم)
     items: [
       textItem({ y: 3, size: 16, bold: true, text: "{العنوان}" }),
-      textItem({ y: 13, size: 11, text: "القسم: {القسم}" }),
+      textItem({ y: 13, size: 11, text: "الجهة المستفيدة: {الجهة المستفيدة}" }),
       textItem({ y: 20, size: 9, color: "#444444", text: "{الملاحظة}" }),
       {
         id: uid(),
@@ -134,6 +152,7 @@ function defaultTemplate() {
         color: "#444444",
         text: "تاريخ الطباعة: {التاريخ}",
       }),
+      logoItem(), // آخر عنصر حتى يكون فوق النصوص فيسهل الضغط عليه وسحبه
     ],
   };
 }
@@ -141,16 +160,32 @@ function defaultTemplate() {
 // يكمل أي حقول ناقصة في تصميم محفوظ
 function normalize(tpl) {
   const base = defaultTemplate();
-  return {
+  const out = {
     ...base,
     ...tpl,
     table: { ...base.table, ...(tpl.table ?? {}) },
     watermark: { ...base.watermark, ...(tpl.watermark ?? {}) },
     // عناصر «وسط الصفحة» القديمة تنتقل إلى الرأس (العلامة المائية لها قسم خاص الآن)
-    items: (Array.isArray(tpl.items) ? tpl.items : []).map((item) =>
-      item.zone === "page" ? { ...item, zone: "header" } : item,
-    ),
+    items: (Array.isArray(tpl.items) ? tpl.items : []).map((item) => {
+      if (item.zone === "page") item = { ...item, zone: "header" };
+      // «القسم» صار «الجهة المستفيدة»: نحدّث النص في التصاميم المحفوظة سابقاً
+      if (typeof item.text === "string" && item.text.includes("القسم"))
+        item = {
+          ...item,
+          text: item.text
+            .replace(/\{\s*القسم\s*\}/g, "{الجهة المستفيدة}")
+            .replace(/القسم\s*:/g, "الجهة المستفيدة:"),
+        };
+      return item;
+    }),
   };
+  // التصاميم المحفوظة قبل إضافة الشعار: نضيفه مرة واحدة في أعلى يمين الرأس
+  if (!tpl.logoV) {
+    out.logoV = 1;
+    if (!out.items.some((item) => item.type === "logo"))
+      out.items.push(logoItem(contentWidth(out)));
+  }
+  return out;
 }
 
 const readSaved = () => {
@@ -419,10 +454,31 @@ function buildSlice(table, cols) {
   return out;
 }
 
+// صورة الشعار حسب الجهة المستفيدة المختارة الآن
+function currentLogos() {
+  const org = getOrgProfile().logo || "";
+  const dept =
+    state.dept !== "all" && state.dept in DEPARTMENTS
+      ? getDepartment(state.dept)?.logo || ""
+      : "";
+  return {
+    org,
+    dept,
+    isAll: state.dept === "all" || !(state.dept in DEPARTMENTS),
+  };
+}
+
+function logoSrc(item, logos) {
+  if (item.source === "org") return logos.org;
+  if (item.source === "dept") return logos.dept;
+  return logos.isAll ? logos.org : logos.dept || logos.org;
+}
+
 function makeContext(source) {
   const now = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   return {
+    logos: currentLogos(),
     title: source.title,
     dept: DEPARTMENTS[state.dept] ?? "",
     date: `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`,
@@ -473,7 +529,8 @@ const fill = (text, ctx, info = {}) =>
     key = key.trim();
     const map = {
       العنوان: ctx.title,
-      القسم: ctx.dept,
+      "الجهة المستفيدة": ctx.dept,
+      القسم: ctx.dept, // الاسم القديم: يبقى يعمل في التصاميم المحفوظة سابقاً
       المؤسسة: getOrgProfile().orgName,
       التاريخ: ctx.date,
       الملاحظة: ctx.note,
@@ -587,9 +644,9 @@ function buildDesigner(source) {
           <select data-g="page" data-k="paper">${options(Object.keys(PAPERS).map((p) => [p, p]))}</select></label>
         <label class="pd-f">الاتجاه
           <select data-g="page" data-k="orientation">${options([
-    ["portrait", "طولي"],
-    ["landscape", "عرضي"],
-  ])}</select></label>
+            ["portrait", "طولي"],
+            ["landscape", "عرضي"],
+          ])}</select></label>
         <label class="pd-f">الهامش (مم)
           <input data-g="page" data-k="margin" data-t="num" type="number" min="0" max="40" step="1" /></label>
         <label class="pd-f">ارتفاع الرأس (مم)
@@ -598,15 +655,15 @@ function buildDesigner(source) {
           <input data-g="page" data-k="footerH" data-t="num" type="number" min="0" max="100" step="1" /></label>
         <label class="pd-f">التكبير
           <select class="pd-zoom">${options([
-    ["fit", "ملاءمة"],
-    ["page", "صفحة واحدة"],
-    ["0.5", "50%"],
-    ["0.75", "75%"],
-    ["1", "100%"],
-    ["1.25", "125%"],
-    ["1.5", "150%"],
-    ["2", "200%"],
-  ])}</select></label>
+            ["fit", "ملاءمة"],
+            ["page", "صفحة واحدة"],
+            ["0.5", "50%"],
+            ["0.75", "75%"],
+            ["1", "100%"],
+            ["1.25", "125%"],
+            ["1.5", "150%"],
+            ["2", "200%"],
+          ])}</select></label>
         <label class="pd-f">الذهاب إلى
           <select class="pd-goto"></select></label>
       </div>
@@ -618,13 +675,14 @@ function buildDesigner(source) {
           <h4>إضافة عنصر</h4>
           <label class="pd-pf">أضفه في
             <select class="pd-add-zone">${options([
-    ["header", "الرأس"],
-    ["footer", "التذييل"],
-  ])}</select></label>
+              ["header", "الرأس"],
+              ["footer", "التذييل"],
+            ])}</select></label>
           <div class="pd-btns" style="margin-top:8px">
             <button class="btn btn-light pd-add-text" type="button">+ نص</button>
             <button class="btn btn-light pd-add-image" type="button">+ صورة / لوغو</button>
             <button class="btn btn-light pd-add-line" type="button">+ خط</button>
+            <button class="btn btn-light pd-add-logo" type="button">+ الشعار</button>
           </div>
           <input class="pd-file" type="file" accept="image/*" hidden />
           <p class="pd-hint">اسحب العنصر داخل الرأس أو التذييل لتحريكه، واسحب المربع الأزرق في زاويته لتغيير عرضه.</p>
@@ -687,9 +745,9 @@ function buildDesigner(source) {
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="keepTables" data-t="bool" type="checkbox" /> عدم تقسيم الجدول بين صفحتين (ينتقل كاملاً للصفحة التالية، ولا يُقسم إلا إذا كان أطول من صفحة)</label>
             <label class="pd-pf wide">الجدول العريض
               <select data-g="table" data-k="wide">${options([
-    ["split", "نقل الأعمدة الزائدة إلى ورقة بجانبها (A1، A2 ...)"],
-    ["shrink", "تصغيره ليلائم عرض الصفحة"],
-  ])}</select></label>
+                ["split", "نقل الأعمدة الزائدة إلى ورقة بجانبها (A1، A2 ...)"],
+                ["shrink", "تصغيره ليلائم عرض الصفحة"],
+              ])}</select></label>
             <label class="pd-pf wide">أعمدة تتكرر في كل ورقة (من البداية)
               <input data-g="table" data-k="repeat" data-t="num" type="number" min="0" max="5" step="1" /></label>
           </div>
@@ -954,9 +1012,9 @@ function buildDesigner(source) {
 
       const parts = plan
         ? plan.map((cols) => ({
-          node: buildSlice(working, cols),
-          cols: [...cols].sort((a, b) => a - b),
-        }))
+            node: buildSlice(working, cols),
+            cols: [...cols].sort((a, b) => a - b),
+          }))
         : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }];
 
       const group = parts.length > 1 ? groupSeq++ : null;
@@ -1154,7 +1212,7 @@ function buildDesigner(source) {
   // فتنقسم كل الأجزاء عند نفس الصفوف وتُطبع أوراقها متجاورة (A1 بجانبها A2 ...)
   function mergeGroups(parts) {
     const items = [];
-    for (let i = 0; i < parts.length;) {
+    for (let i = 0; i < parts.length; ) {
       const part = parts[i];
       if (part.group == null) {
         items.push(part);
@@ -1922,6 +1980,28 @@ function buildDesigner(source) {
       img.alt = "";
       img.draggable = false;
       node.appendChild(img);
+    } else if (item.type === "logo") {
+      // بدون أي خلفية حتى يبقى الشعار شفافاً كما هو
+      node.classList.add("pd-image");
+      node.style.height = `${item.h}mm`;
+      node.style.background = "transparent";
+      node.style.opacity = String(item.opacity ?? 1);
+      const src = logoSrc(item, ctx.logos);
+      if (src) {
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = "";
+        img.draggable = false;
+        img.style.cssText =
+          "display:block;width:100%;height:100%;object-fit:contain;background:transparent";
+        node.appendChild(img);
+      } else {
+        // لا يوجد شعار محفوظ: مكان فارغ يظهر في التحرير فقط ولا يُطبع
+        node.classList.add("pd-logo-empty");
+        node.style.cssText +=
+          ";border:1px dashed #9aa5b1;color:#8a96a3;font-size:8pt;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal";
+        node.textContent = "الشعار";
+      }
     } else {
       node.style.height = `${item.thick}mm`;
       node.style.background = item.color;
@@ -1972,9 +2052,9 @@ function buildDesigner(source) {
     const pos = `
       <label class="pd-pf">المنطقة
         <select data-k="zone">${options([
-      ["header", "الرأس"],
-      ["footer", "التذييل"],
-    ])}</select></label>
+          ["header", "الرأس"],
+          ["footer", "التذييل"],
+        ])}</select></label>
       <label class="pd-pf">العرض (مم)
         <input data-k="w" data-t="num" type="number" step="0.5" min="3" /></label>
       <label class="pd-pf">المسافة من اليسار (مم)
@@ -1995,10 +2075,10 @@ function buildDesigner(source) {
           <input data-k="color" type="color" /></label>
         <label class="pd-pf">المحاذاة
           <select data-k="align">${options([
-        ["right", "يمين"],
-        ["center", "وسط"],
-        ["left", "يسار"],
-      ])}</select></label>
+            ["right", "يمين"],
+            ["center", "وسط"],
+            ["left", "يسار"],
+          ])}</select></label>
         <label class="pd-pf">الشفافية (0.05–1)
           <input data-k="opacity" data-t="num" type="number" min="0.05" max="1" step="0.05" /></label>
         <label class="pd-pf">الدوران (درجة)
@@ -2016,6 +2096,19 @@ function buildDesigner(source) {
           <input data-k="opacity" data-t="num" type="number" min="0.05" max="1" step="0.05" /></label>
         <label class="pd-pf pd-ck"><input class="pd-lock" type="checkbox" checked /> حفظ النسبة</label>
         <button class="btn btn-light pd-replace wide" type="button">تغيير الصورة</button>`;
+    } else if (item.type === "logo") {
+      specific = `
+        <label class="pd-pf wide">أي شعار
+          <select data-k="source">${options([
+            ["auto", "تلقائي: الكل = شعار الكلية، الجهة = شعارها"],
+            ["org", "شعار الكلية دائماً"],
+            ["dept", "شعار الجهة المستفيدة فقط"],
+          ])}</select></label>
+        <label class="pd-pf">الارتفاع (مم)
+          <input data-k="h" data-t="num" type="number" min="3" step="0.5" /></label>
+        <label class="pd-pf">الشفافية (0.05–1)
+          <input data-k="opacity" data-t="num" type="number" min="0.05" max="1" step="0.05" /></label>
+        <label class="pd-pf pd-ck"><input class="pd-lock" type="checkbox" checked /> حفظ النسبة</label>`;
     } else {
       specific = `
         <label class="pd-pf">السماكة (مم)
@@ -2024,17 +2117,23 @@ function buildDesigner(source) {
           <input data-k="color" type="color" /></label>`;
     }
 
-    const titles = { text: "نص", image: "صورة", line: "خط" };
+    const titles = { text: "نص", image: "صورة", line: "خط", logo: "الشعار" };
     propsBox.innerHTML = `
       <h4>خصائص ${titles[item.type]}</h4>
       <div class="pd-grid">${specific}${pos}</div>
-      ${item.type === "text"
-        ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {المؤسسة} {القسم} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(
-          ctx.fields ?? {},
-        )
-          .map((k) => ` {${k}}`)
-          .join("")} فتُستبدل بالقيم الحالية.</p>`
-        : ""
+      ${
+        item.type === "logo"
+          ? `<p class="pd-hint">${ctx.logos.isAll ? "المختار الآن «الكل»" : `المختار الآن «${esc(ctx.dept)}»`}. شعار الكلية يُغيَّر من «الإعدادات»، وشعار الجهة من صفحة «الأوليات». اسحب الشعار لتحريكه، واسحب المربع الأزرق لتكبيره أو تصغيره.</p>`
+          : ""
+      }
+      ${
+        item.type === "text"
+          ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {المؤسسة} {الجهة المستفيدة} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(
+              ctx.fields ?? {},
+            )
+              .map((k) => ` {${k}}`)
+              .join("")} فتُستبدل بالقيم الحالية.</p>`
+          : ""
       }
       <div class="pd-actions">
         <button class="btn btn-light pd-center-h" type="button">توسيط أفقي</button>
@@ -2117,7 +2216,21 @@ function buildDesigner(source) {
     if (typeof value === "number" && key in MIN && value < MIN[key]) return;
     if (key === "opacity" && (value < 0.05 || value > 1)) return;
 
+    const prevRatio = item.w / (item.h || 1);
     item[key] = value;
+
+    // الشعار: حفظ النسبة الحالية بين العرض والارتفاع
+    if (
+      item.type === "logo" &&
+      (key === "w" || key === "h") &&
+      propsBox.querySelector(".pd-lock")?.checked
+    ) {
+      const k = prevRatio;
+      if (key === "w") item.h = round(value / k);
+      else item.w = round(value * k);
+      propsBox.querySelector('[data-k="w"]').value = item.w;
+      propsBox.querySelector('[data-k="h"]').value = item.h;
+    }
 
     // صورة: حفظ النسبة بين العرض والارتفاع
     if (
@@ -2355,6 +2468,15 @@ function buildDesigner(source) {
     select(item.id);
   });
 
+  q(".pd-add-logo").addEventListener("click", () => {
+    const zone = addZone();
+    const item = logoItem(contentWidth(tpl), { zone, y: startY(zone) });
+    tpl.items.push(item);
+    markDirty();
+    renderItems();
+    select(item.id);
+  });
+
   let replacingId = null;
   q(".pd-add-image").addEventListener("click", () => {
     replacingId = null;
@@ -2507,8 +2629,11 @@ function buildDesigner(source) {
       });
     } else {
       item.w = round(Math.max(MIN.w, drag.w + dx));
-      const ratioed = item.type === "image" && item.ratio;
-      if (ratioed) item.h = round(item.w / item.ratio);
+      const ratioed =
+        (item.type === "image" && item.ratio) || item.type === "logo";
+      if (item.type === "logo")
+        item.h = round(Math.max(MIN.h, (drag.h * item.w) / drag.w));
+      else if (ratioed) item.h = round(item.w / item.ratio);
       nodes.forEach((n) => {
         n.style.width = `${item.w}mm`;
         if (ratioed) n.style.height = `${item.h}mm`;
@@ -2584,6 +2709,7 @@ function buildDesigner(source) {
       x: item.x,
       y: item.y,
       w: item.w,
+      h: item.h,
       pxPerMm,
     };
     e.preventDefault();
@@ -2641,7 +2767,9 @@ function buildDesigner(source) {
     const copy = inner.cloneNode(false);
     inner.querySelectorAll(".pd-page").forEach((page) => {
       const node = page.cloneNode(true);
-      node.querySelectorAll(".pd-ghost, .pd-handle").forEach((n) => n.remove());
+      node
+        .querySelectorAll(".pd-ghost, .pd-handle, .pd-logo-empty")
+        .forEach((n) => n.remove());
       node
         .querySelectorAll(".pd-selected")
         .forEach((n) => n.classList.remove("pd-selected"));
@@ -2694,7 +2822,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
       else frame.addEventListener("load", resolve, { once: true });
     });
     await Promise.all(
-      [...doc.images].map((img) => img.decode?.().catch(() => { })),
+      [...doc.images].map((img) => img.decode?.().catch(() => {})),
     );
 
     frame.contentWindow.focus();

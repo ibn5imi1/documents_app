@@ -448,7 +448,7 @@ $(".r-export", el).addEventListener("click", () => {
     sheetName: "كشف مستند قيد",
     title: `كشف مستند قيد${kind}`,
     notes: [
-      `القسم: ${DEPARTMENTS[state.dept]}`,
+      `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`,
       lastPeriod,
       $(".count", el).textContent,
     ].filter(Boolean),

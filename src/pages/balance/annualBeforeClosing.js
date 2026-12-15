@@ -322,7 +322,7 @@ $(".tb-export", el).addEventListener("click", () => {
     sheetName: "الميزان السنوي قبل الغلق",
     title: "ميزان المراجعة السنوي (قبل الغلق)",
     notes: [
-      `القسم: ${DEPARTMENTS[state.dept]}`,
+      `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`,
       $(".count", el).textContent,
       $(".tb-check", el).textContent,
     ],

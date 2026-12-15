@@ -121,7 +121,7 @@ export function removeItem(kind, id) {
   if (kind === "departments" && scopeHasData(item.id)) {
     return {
       ok: false,
-      error: `لا يمكن حذف قسم «${item.name}» لأن فيه بيانات محفوظة`,
+      error: `لا يمكن حذف الجهة المستفيدة «${item.name}» لأن فيها بيانات محفوظة`,
     };
   }
 

@@ -212,7 +212,7 @@ export function createTablePage(cfg) {
 
         // الدليل المحاسبي لا علاقة له بالأقسام: لا يظهر أي اسم قسم فيه
         $('.dept-badge', el).textContent = cfg.global ? '' : DEPARTMENTS[state.dept]
-        $('.print-meta', el).textContent = cfg.global ? '' : `القسم: ${DEPARTMENTS[state.dept]}`
+        $('.print-meta', el).textContent = cfg.global ? '' : `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`
 
         $('.count', el).textContent = term
             ? `النتائج: ${rows.length} من ${all.length}`
@@ -232,7 +232,7 @@ export function createTablePage(cfg) {
             fileName: cfg.title,
             sheetName: cfg.title,
             title: cfg.title,
-            notes: [cfg.global ? '' : `القسم: ${DEPARTMENTS[state.dept]}`, $('.count', el).textContent].filter(Boolean),
+            notes: [cfg.global ? '' : `الجهة المستفيدة: ${DEPARTMENTS[state.dept]}`, $('.count', el).textContent].filter(Boolean),
             widths: [8, 18, 60],
             freezeHeader: true,
             tables: [

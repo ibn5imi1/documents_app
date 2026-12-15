@@ -19,6 +19,7 @@ import journalReport from "./pages/reports/journalReport.js";
 import receiptReport from "./pages/reports/receiptReport.js";
 import generalJournal from "./pages/registers/generalJournal.js";
 import generalLedger from "./pages/registers/generalLedger.js";
+import analyticalStatements from "./pages/registers/analyticalStatements.js"; // الكشوفات التحليلية
 import addCurrency from "./pages/settings/currencies.js";
 import addDepartment from "./pages/settings/departments.js";
 import addEntryType from "./pages/settings/entryTypes.js";
@@ -46,6 +47,7 @@ const PAGES = [
   receiptReport,
   generalJournal,
   generalLedger,
+  analyticalStatements,
   monthlyBalances,
   monthlyTotals,
   trialAnnualBefore,
