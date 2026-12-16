@@ -38,5 +38,8 @@ export const POSITIONS = [...BUILT_IN_POSITIONS];
 
 export const state = {
   dept: "all", // القسم الحالي
+  // السنة المالية المختارة (كانون الثاني إلى كانون الأول): كل المستندات والكشوفات
+  // تعرض حركات هذه السنة فقط، والترقيم يبدأ من 1 في كل سنة
+  year: String(new Date().getFullYear()),
   user: null, // المستخدم الحالي { username, name }
 };

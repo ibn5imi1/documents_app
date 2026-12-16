@@ -8,6 +8,7 @@ import { createDateField } from "../../core/datePicker.js";
 import { navigate } from "../../core/nav.js";
 import { createLoader, createRowRenderer } from "../../core/loader.js";
 import { showToast } from "../../core/toast.js";
+import { blockIfLocked } from "../../core/fiscalYear.js"; // السنة المغلقة: للعرض فقط
 import { exportToExcel } from "../../core/excelExport.js";
 import receipt, { STORE_KEY, numbering } from "../documents/receipt.js";
 
@@ -401,8 +402,8 @@ function buildRow(doc, index) {
   actions.className = "actions";
   actions.append(
     button("طباعة", "", () => printVoucher("receipt", doc)),
-    button("تعديل", "", () => edit(doc)),
-    button("حذف", "btn-danger", () => askDelete(doc)),
+    button("تعديل", "lock-hide", () => edit(doc)),
+    button("حذف", "btn-danger lock-hide", () => askDelete(doc)),
   );
   // منع التفاف نص الأزرار: الصف الواحد بلا كسر
   actions.style.cssText =
@@ -430,6 +431,7 @@ function renderTable(docs) {
 }
 
 function edit(doc) {
+  if (blockIfLocked()) return;
   receipt.loadForEdit(doc);
   navigate("page-receipt");
 }
@@ -440,6 +442,7 @@ let pendingDelete = null;
 
 // 1) الضغط على "حذف": تظهر نافذة التأكيد
 function askDelete(doc) {
+  if (blockIfLocked()) return;
   pendingDelete = doc;
   $(".delete-text", el).textContent =
     `هل تريد حذف وصل القبض رقم ${doc.number}؟ لا يمكن التراجع عن الحذف.`;

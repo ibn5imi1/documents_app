@@ -4,7 +4,8 @@
 // كل صفحة تعطي: id، title، hint (اختياري)، filter، و buildTable
 //   filter: "period" (الافتراضي) → من تاريخ / إلى تاريخ، و buildTable({ from, to, dept })
 //           "none"               → بلا فلتر: الجدول يظهر مباشرة، و buildTable({ dept })
-// buildTable ترجع جدولاً بالشكل التالي (أو null إذا لم يُجهَّز الجدول بعد):
+// buildTable ترجع جدولاً بالشكل التالي (أو null إذا لم يُجهَّز الجدول بعد)،
+// أو أكثر من جدول: { notes, tables: [{ title, notes, head, body, foot, widths }, ...] }
 //   {
 //     notes: ["نص فوق الجدول", ...],            // اختياري
 //     head:  [["عمود 1", "عمود 2", ...], ...],   // صف عناوين أو أكثر
@@ -92,6 +93,19 @@ export function buildStatementTable(spec) {
   return table;
 }
 
+// الجداول في القائمة: spec.tables (أكثر من جدول) أو spec نفسه (جدول واحد)
+const partsOf = (spec) => spec.tables ?? [spec];
+
+// عرض أعمدة Excel: الأعرض من كل الجداول لكل عمود
+const widestColumns = (parts) =>
+  parts.reduce(
+    (out, part) =>
+      (part.widths ?? [])
+        .map((w, i) => Math.max(w, out[i] ?? 0))
+        .concat(out.slice((part.widths ?? []).length)),
+    [],
+  );
+
 export function createFinancialStatementPage({
   id,
   title,
@@ -131,7 +145,7 @@ export function createFinancialStatementPage({
 
     <div class="fs-results hidden">
       <div class="fs-notes"></div>
-      <div class="table-wrap"></div>
+      <div class="fs-tables"></div>
     </div>
   `;
 
@@ -160,7 +174,24 @@ export function createFinancialStatementPage({
         return p;
       }),
     );
-    $(".table-wrap", el).replaceChildren(buildStatementTable(spec));
+    // جدول واحد أو أكثر (spec.tables): لكل جدول عنوانه (اختياري) وإطاره
+    $(".fs-tables", el).replaceChildren(
+      ...partsOf(spec).map((part) => {
+        const box = document.createElement("div");
+        box.className = "fs-part";
+        if (part.title) {
+          const caption = document.createElement("p");
+          caption.className = "fs-caption";
+          caption.textContent = part.title;
+          box.append(caption);
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "table-wrap";
+        wrap.append(buildStatementTable(part));
+        box.append(wrap);
+        return box;
+      }),
+    );
     results.classList.remove("hidden");
     $(".start-hint", el).textContent = "";
   }
@@ -199,7 +230,7 @@ export function createFinancialStatementPage({
     }
     last = null;
     $(".fs-results", el).classList.add("hidden");
-    $(".table-wrap", el).replaceChildren();
+    $(".fs-tables", el).replaceChildren();
     $(".start-hint", el).textContent = buildTable
       ? "اختر الفترة ثم اضغط «عرض»."
       : PENDING_NOTE;
@@ -213,16 +244,15 @@ export function createFinancialStatementPage({
       fileName: `${title} - ${DEPARTMENTS[state.dept]}`,
       sheetName: title,
       title: pageTitle(),
-      notes: withPeriod(period),
-      widths: spec.widths,
-      tables: [
-        {
-          notes: spec.notes ?? [],
-          head: spec.head,
-          body: spec.body,
-          foot: spec.foot ?? [],
-        },
-      ],
+      notes: withPeriod(period, spec.tables ? spec.notes : []),
+      widths: widestColumns(partsOf(spec)),
+      tables: partsOf(spec).map((part) => ({
+        title: part.title,
+        notes: spec.tables ? (part.notes ?? []) : (spec.notes ?? []),
+        head: part.head,
+        body: part.body,
+        foot: part.foot ?? [],
+      })),
     });
   }
 
@@ -233,7 +263,7 @@ export function createFinancialStatementPage({
     openPrintDesignerWith({
       title: pageTitle(),
       notes: withPeriod(period, spec.notes),
-      tables: [buildStatementTable(spec)],
+      tables: partsOf(spec).map(buildStatementTable),
     });
   }
 
@@ -318,4 +348,37 @@ export function statementFromRows(
     body,
     widths: withNo ? [10, 14, 56, 18, 18] : [14, 62, 18, 18],
   };
+}
+
+/* ================== جدول بأعمدة حرة ==================
+   للقوائم التي أعمدتها ليست «السنة الحالية / السنة السابقة» (حقوق الملكية، التدفق النقدي)
+   head: صفوف العناوين، rows: [[النوع, خلية, خلية, ...], ...] و null = سطر فارغ
+   الخلية: نص، أو 0 (مكان قيمة)، أو "" (فارغة). nameCol: رقم عمود الاسم (يُحاذى لليمين) */
+export function gridStatement({
+  title,
+  notes = [],
+  head,
+  rows,
+  widths,
+  nameCol = 0,
+}) {
+  const cols =
+    widths?.length ??
+    Math.max(...rows.filter(Boolean).map((r) => r.length - 1));
+  const body = rows.map((row) => {
+    if (!row) return [{ v: "", colSpan: cols, cls: "fs-gap" }];
+    const [kind = "", ...cells] = row;
+    const style =
+      kind === "t"
+        ? { cls: "fs-total", bold: true, fill: TOTAL_FILL }
+        : kind.startsWith("h")
+          ? { cls: "fs-head", bold: true, fill: HEAD_FILL }
+          : {};
+    return cells.map((v, i) =>
+      i === nameCol
+        ? { v, ...style, align: "right", cls: `${style.cls ?? ""} fs-name` }
+        : { v, ...style },
+    );
+  });
+  return { title, notes, head, body, widths };
 }

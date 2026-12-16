@@ -345,7 +345,8 @@ function render() {
 }
 
 function reset() {
-  yearSelect.value = "";
+  fillYears();
+  yearSelect.value = state.year; // السنة المالية المختارة في الشريط العلوي
   show();
 }
 

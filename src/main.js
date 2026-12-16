@@ -25,6 +25,8 @@ import balanceSheet from "./pages/financial/balanceSheet.js";
 import currentOpsStatement from "./pages/financial/currentOpsStatement.js";
 import currentOpsReport from "./pages/financial/currentOpsReport.js";
 import currentOpsCompanies from "./pages/financial/currentOpsCompanies.js";
+import equityChanges from "./pages/financial/equityChanges.js";
+import cashFlow from "./pages/financial/cashFlow.js";
 import addCurrency from "./pages/settings/currencies.js";
 import addDepartment from "./pages/settings/departments.js";
 import addEntryType from "./pages/settings/entryTypes.js";
@@ -36,7 +38,8 @@ import addPosition from "./pages/settings/positions.js";
 import addFixedSigners from "./pages/settings/fixedSigners.js"; // التواقيع الثابتة في الطباعة
 import appSettings from "./pages/settings/appSettings.js"; // صفحة الإعدادات
 import awwaliyat from "./pages/awwaliyat/awwaliyat.js"; // «الأوليات»: ملفات كل قسم
-import { initDeptSidebar } from "./core/deptSidebar.js"; // شعار القسم وملفاته في القائمة الجانبية
+import { initDeptSidebar } from "./core/deptSidebar.js";
+import { initFiscalYear } from "./core/fiscalYear.js"; // السنة المالية بجانب الجهة المستفيدة // شعار القسم وملفاته في القائمة الجانبية
 import { checkLogin, getOrgProfile } from "./core/appProfile.js";
 import { attachPrintButtons } from "./core/printDesigner.js";
 import "./core/forgotPassword.js"; // «نسيت كلمة المرور؟» في شاشة الدخول
@@ -57,6 +60,8 @@ const PAGES = [
   currentOpsStatement,
   currentOpsReport,
   currentOpsCompanies,
+  equityChanges,
+  cashFlow,
   monthlyBalances,
   monthlyTotals,
   trialAnnualBefore,
@@ -149,6 +154,13 @@ window.addEventListener("settings-changed", () => {
   if (state.dept === "all" && currentPageId === "page-awwaliyat") {
     return showPage("page-home");
   }
+  pageMap[currentPageId]?.render();
+});
+
+/* ================== السنة المالية ================== */
+// عند تغيير السنة: نماذج جديدة (ترقيم السنة المختارة) ونحدّث الصفحة المفتوحة
+initFiscalYear($("#year-select"), () => {
+  PAGES.forEach((p) => p.reset?.());
   pageMap[currentPageId]?.render();
 });
 

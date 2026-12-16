@@ -6,6 +6,10 @@ import {
   todayISO,
   formatDate,
 } from "./dates.js";
+import { state } from "./state.js";
+
+// السنة في التقويم = السنة المالية المختارة في الشريط العلوي (لا تُختار من التقويم)
+const fiscalYear = () => Number(state.year) || new Date().getFullYear();
 
 // حقل تاريخ بتقويم عربي: يعيد { el, getValue, setValue }
 // onChange (اختياري): يُستدعى بالتاريخ الجديد عند كل تغيير
@@ -40,10 +44,8 @@ export function createDateField({ onChange } = {}) {
         `<option value="${i}" ${i === viewMonth ? "selected" : ""}>${name}</option>`,
     ).join("");
 
-    let yearOptions = "";
-    for (let y = Math.min(2000, viewYear); y <= Math.max(2100, viewYear); y++) {
-      yearOptions += `<option value="${y}" ${y === viewYear ? "selected" : ""}>${y}</option>`;
-    }
+    // «اليوم» يظهر فقط إذا كان اليوم داخل السنة المالية المختارة
+    const todayInYear = today.startsWith(`${viewYear}-`);
 
     let cells = "<span></span>".repeat(firstOffset);
     for (let day = 1; day <= total; day++) {
@@ -54,24 +56,30 @@ export function createDateField({ onChange } = {}) {
 
     popup.innerHTML = `
       <div class="dp-head">
-        <button type="button" class="dp-nav" data-nav="-1">▶</button>
+        <button type="button" class="dp-nav" data-nav="-1" ${viewMonth === 0 ? "disabled" : ""}>▶</button>
         <select class="dp-month">${monthOptions}</select>
-        <select class="dp-year">${yearOptions}</select>
-        <button type="button" class="dp-nav" data-nav="1">◀</button>
+        <span class="dp-year-label">${viewYear}</span>
+        <button type="button" class="dp-nav" data-nav="1" ${viewMonth === 11 ? "disabled" : ""}>◀</button>
       </div>
       <div class="dp-week">${WEEKDAYS_SHORT.map((w) => `<span>${w}</span>`).join("")}</div>
       <div class="dp-grid">${cells}</div>
       <div class="dp-foot">
-        <button type="button" class="dp-today">اليوم</button>
+        ${todayInYear ? '<button type="button" class="dp-today">اليوم</button>' : "<span></span>"}
         <button type="button" class="dp-clear">مسح</button>
       </div>
     `;
   }
 
   function open() {
+    viewYear = fiscalYear();
+    // يفتح على شهر التاريخ المختار إذا كان في نفس السنة، وإلا على الشهر الحالي أو كانون الثاني
     const [y, m] = (value || todayISO()).split("-").map(Number);
-    viewYear = y;
-    viewMonth = m - 1;
+    viewMonth =
+      y === viewYear
+        ? m - 1
+        : todayISO().startsWith(`${viewYear}-`)
+          ? new Date().getMonth()
+          : 0;
     renderPopup();
     popup.classList.remove("hidden");
   }
@@ -94,15 +102,11 @@ export function createDateField({ onChange } = {}) {
     const day = e.target.closest(".dp-day");
 
     if (nav) {
-      viewMonth += Number(nav.dataset.nav);
-      if (viewMonth < 0) {
-        viewMonth = 11;
-        viewYear--;
-      }
-      if (viewMonth > 11) {
-        viewMonth = 0;
-        viewYear++;
-      }
+      // التنقل بين الأشهر داخل السنة المالية فقط
+      viewMonth = Math.min(
+        11,
+        Math.max(0, viewMonth + Number(nav.dataset.nav)),
+      );
       renderPopup();
     } else if (day) {
       setValue(day.dataset.iso);
@@ -119,8 +123,6 @@ export function createDateField({ onChange } = {}) {
   popup.addEventListener("change", (e) => {
     if (e.target.classList.contains("dp-month"))
       viewMonth = Number(e.target.value);
-    if (e.target.classList.contains("dp-year"))
-      viewYear = Number(e.target.value);
     renderPopup();
   });
 

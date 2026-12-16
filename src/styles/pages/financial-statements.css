@@ -11,7 +11,7 @@
 }
 
 /* جدول القائمة: الكلام في المنتصف، وعرض الأعمدة بحسب محتواها
-   (يلغي العرض الثابت للعمود الأول والأخير في الجداول العامة) */
+   (يلغي العرض الثابت ومنع الالتفاف للعمود الأول والثاني والأخير في الجداول العامة، لذلك !important) */
 .table-wrap table.fs-table {
   table-layout: auto;
 }
@@ -37,8 +37,8 @@
 .table-wrap table.fs-table td:first-child,
 .table-wrap table.fs-table th:last-child,
 .table-wrap table.fs-table td:last-child {
-  width: auto;
-  white-space: normal;
+  width: auto !important;
+  white-space: normal !important;
   overflow-wrap: normal;
   word-break: normal;
   padding-inline: 14px;
@@ -91,4 +91,15 @@
 
 .table-wrap .fs-table tbody tr:has(.fs-gap):hover {
   background: none;
+}
+
+/* أكثر من جدول في القائمة: عنوان فوق كل جدول ومسافة بينها */
+.fs-part + .fs-part {
+  margin-top: 22px;
+}
+
+.fs-caption {
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 8px;
 }

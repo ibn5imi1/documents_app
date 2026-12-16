@@ -107,3 +107,18 @@ input.date-input {
   color: #8a94a0;
   cursor: not-allowed;
 }
+
+/* السنة ثابتة = السنة المالية المختارة (تُعرض فقط) */
+.dp-year-label {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #eef2f6;
+  color: var(--primary);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dp-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

@@ -9,6 +9,7 @@ import { createMultiSelect } from "../../core/multiSelect.js";
 import { navigate } from "../../core/nav.js";
 import { createLoader, createRowRenderer } from "../../core/loader.js";
 import { showToast } from "../../core/toast.js";
+import { blockIfLocked } from "../../core/fiscalYear.js"; // السنة المغلقة: للعرض فقط
 import { exportToExcel } from "../../core/excelExport.js";
 import journal, {
   STORE_KEY,
@@ -310,8 +311,8 @@ function buildRow(doc, index) {
   actions.className = "actions";
   actions.append(
     button("طباعة", "", () => printVoucher("journal", doc)),
-    button("تعديل", "", () => edit(doc)),
-    button("حذف", "btn-danger", () => askDelete(doc)),
+    button("تعديل", "lock-hide", () => edit(doc)),
+    button("حذف", "btn-danger lock-hide", () => askDelete(doc)),
   );
   // منع التفاف نص الأزرار: الصف الواحد بلا كسر
   actions.style.cssText =
@@ -338,6 +339,7 @@ function renderTable(docs) {
 }
 
 function edit(doc) {
+  if (blockIfLocked()) return;
   journal.loadForEdit(doc);
   navigate("page-journal");
 }
@@ -348,6 +350,7 @@ let pendingDelete = null;
 
 // 1) الضغط على "حذف": تظهر نافذة التأكيد
 function askDelete(doc) {
+  if (blockIfLocked()) return;
   pendingDelete = doc;
   $(".delete-text", el).textContent =
     `هل تريد حذف مستند القيد رقم ${doc.number}؟ لا يمكن التراجع عن الحذف.`;

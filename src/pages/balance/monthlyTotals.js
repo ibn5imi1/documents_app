@@ -374,7 +374,7 @@ function render() {
 }
 
 function reset() {
-  yearInput.value = "";
+  yearInput.value = state.year; // السنة المالية المختارة في الشريط العلوي
   monthSelect.value = "";
   show();
 }

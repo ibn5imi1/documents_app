@@ -12,10 +12,15 @@ import { fillCurrencySelect, fillTypeSelect } from "../../core/lists.js";
 import { signersHTML, createSigners } from "../../core/signers.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin, compareNumbers } from "../../core/utils.js";
-import { todayISO, formatDate } from "../../core/dates.js";
+import { formatDate } from "../../core/dates.js";
 import { createDateField } from "../../core/datePicker.js";
 import { navigate } from "../../core/nav.js";
 import { createNumbering } from "../../core/numbering.js";
+import {
+  blockIfLocked,
+  dateYearError,
+  defaultDate,
+} from "../../core/fiscalYear.js";
 import { showToast } from "../../core/toast.js";
 import { amountToWords } from "../../core/amountWords.js";
 
@@ -663,7 +668,7 @@ function resetForm() {
   }
   numberInput.value = numbering.next(state.dept); // الرقم المقترح، ويمكن تعديله
   fillTypeSelect(typeSelect, ENTRY_TYPES[0]);
-  docDate.setValue(todayISO());
+  docDate.setValue(defaultDate()); // ضمن السنة المالية المختارة
   bondDate.setValue("");
   fillCurrencySelect(currencySelect, "");
   $(".f-cancelled", el).checked = false;
@@ -734,6 +739,7 @@ function loadForEdit(doc) {
 
 /* ================== الحفظ ================== */
 function save(andPrint = false) {
+  if (blockIfLocked()) return; // السنة المالية مغلقة: للعرض فقط
   const isNew = editingId === null;
   const date = docDate.getValue();
   const cancelled = $(".f-cancelled", el).checked;
@@ -753,6 +759,8 @@ function save(andPrint = false) {
   const number = String(n); // 007 تصبح 7
 
   if (!date) return message("error", "اختر تاريخ المستند");
+  const yearError = dateYearError(date);
+  if (yearError) return message("error", yearError);
 
   // المستند رقم 1 هو القيد الافتتاحي: نوعه «قيد افتتاحي» (والتاريخ حر)
   if (n === 1 && type !== OPENING_TYPE) {
@@ -888,7 +896,7 @@ function save(andPrint = false) {
   docs.push({ id: Date.now(), ...data, createdAt: new Date().toISOString() });
   saveRows(STORE_KEY, scope, docs);
   if (andPrint) printVoucher("journal", data);
-  numbering.reserve(scope, number);
+  numbering.markSaved(scope, number); // يكمل الاقتراح بعد هذا الرقم (ويتخطى الأرقام المحفوظة)
   resetForm();
   showToast(
     n === 1

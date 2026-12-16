@@ -1,0 +1,49 @@
+/* ===== السنة المالية (بجانب «الجهة المستفيدة») ===== */
+.nav-tools #year-select + .dd {
+  width: 150px;
+}
+
+/* ===== السنة المالية المغلقة: طبقة رمادية + للعرض فقط ===== */
+/* الطبقة لا تمنع التمرير والقراءة والبحث والطباعة، لكنها تُظهر أن السنة مقفلة */
+body.year-locked #main-layout::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* تحت الشريط العلوي والقائمة الجانبية */
+  background: rgba(95, 105, 118, 0.18);
+  pointer-events: none;
+}
+
+#year-lock-banner {
+  position: relative;
+  z-index: 95;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #4b5563;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* صفحات إدخال المستندات: لا يمكن الكتابة أو الحفظ */
+body.year-locked #page-payment,
+body.year-locked #page-journal,
+body.year-locked #page-receipt {
+  pointer-events: none;
+  user-select: none;
+  filter: grayscale(0.6);
+  opacity: 0.75;
+}
+
+/* أزرار التعديل والحذف في صفحات البحث تختفي */
+body.year-locked .lock-hide {
+  display: none !important;
+}
+
+@media print {
+  body.year-locked #main-layout::after,
+  #year-lock-banner {
+    display: none !important;
+  }
+}

@@ -12,7 +12,7 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │   ├── assets/
 │   │   └── logo.png             ← الشعار (يُستخدم في الصفحة الأولى)
 │   ├── core/
-│   │   ├── state.js             ← العملات والمستخدم الحالي
+│   │   ├── state.js             ← العملات والمستخدم الحالي والسنة المالية المختارة
 │   │   ├── utils.js             ← أدوات (بحث، ترتيب)
 │   │   ├── dates.js             ← (الأشهر العربية، السنة الكبيسة)
 │   │   ├── datePicker.js        ← (التقويم)
@@ -26,7 +26,8 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │   │   ├── tablePage.js         ← قالب صفحة الجدول (إضافة/بحث/تعديل/طباعة)
 │   │   ├── listPage.js          ← (قالب صفحة إضافة)
 │   │   ├── placeholderPage.js   ← (صفحة مؤقتة "قيد التطوير")
-│   │   ├── numbering.js         ← (الترقيم المتسلسل)
+│   │   ├── numbering.js         ← (الترقيم المتسلسل، لكل سنة مالية على حدة)
+│   │   ├── fiscalYear.js        ← (السنة المالية: قائمة السنوات بجانب «الجهة المستفيدة»، وإغلاق السنة بعد قيود الغلق والقيد الختامي، والسنة المغلقة للعرض فقط)
 │   │   ├── loader.js            ← (اللودر ورسم الجداول الكبيرة)
 │   │   ├── toast.js             ← (الرسائل المنبثقة)
 │   │   ├── confirm.js           ← (نافذة تأكيد الحذف)
@@ -66,7 +67,9 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │   │   │   ├── balanceSheet.js        ← الميزانية العمومية
 │   │   │   ├── currentOpsStatement.js ← بيان العمليات الجارية
 │   │   │   ├── currentOpsReport.js    ← كشف العمليات الجارية
-│   │   │   └── currentOpsCompanies.js ← عمليات جارية شركات
+│   │   │   ├── currentOpsCompanies.js ← عمليات جارية شركات
+│   │   │   ├── equityChanges.js       ← قائمة التغيرات في حقوق الملكية
+│   │   │   └── cashFlow.js            ← كشف التدفق النقدي
 │   │   ├── guide/               ← مجلد قائمة "الدليل"
 │   │   │   ├── accounts.js      ← الدليل المحاسبي
 │   │   │   ├── accounts.txt     ← بياناته الافتراضية
@@ -96,6 +99,7 @@ documents_app/                   (⛔ = لا يُرفع على GitHub، موجو
 │       │   ├── loader.css
 │       │   ├── toast.css
 │       │   ├── date-picker.css
+│       │   ├── fiscal-year.css  ← قائمة السنة المالية في النافبار
 │       │   ├── account-picker.css
 │       │   ├── select.css
 │       │   ├── multi-select.css

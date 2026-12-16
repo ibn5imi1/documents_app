@@ -2,10 +2,14 @@ import { state, DEPARTMENTS } from "../../core/state.js";
 import { printVoucher } from "../../core/voucherPrint.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
-import { todayISO } from "../../core/dates.js";
 import { createDateField } from "../../core/datePicker.js";
 import { navigate } from "../../core/nav.js";
 import { createNumbering } from "../../core/numbering.js";
+import {
+  blockIfLocked,
+  dateYearError,
+  defaultDate,
+} from "../../core/fiscalYear.js";
 import { fillCurrencySelect } from "../../core/lists.js";
 import { showToast } from "../../core/toast.js";
 import { amountToWords } from "../../core/amountWords.js";
@@ -386,7 +390,7 @@ function resetForm() {
   setMethod(null);
 
   numberInput.value = numbering.next(state.dept); // الرقم المقترح، ويمكن تغييره
-  receiptDate.setValue(todayISO());
+  receiptDate.setValue(defaultDate()); // ضمن السنة المالية المختارة
   fillCurrencySelect(currencySelect, ""); // الافتراضي: دينار
   $(".f-receiver", el).value = "";
   $(".f-cashier", el).value = "";
@@ -438,6 +442,7 @@ function loadForEdit(doc) {
 
 /* ================== الحفظ ================== */
 function save(andPrint = false) {
+  if (blockIfLocked()) return; // السنة المالية مغلقة: للعرض فقط
   const isNew = editingId === null;
 
   // رقم الوصل: إلزامي، أرقام فقط، وأكبر من صفر
@@ -455,6 +460,8 @@ function save(andPrint = false) {
 
   const date = receiptDate.getValue();
   if (!date) return message("اختر تاريخ الوصل");
+  const yearError = dateYearError(date, "الوصل");
+  if (yearError) return message(yearError);
 
   // الوصل الجديد يُحفظ في القسم المختار حالياً، والمعدَّل يبقى في قسمه الأصلي
   const scope = isNew ? state.dept : editingScope;
@@ -563,7 +570,7 @@ function save(andPrint = false) {
   docs.push({ id: Date.now(), ...data, createdAt: new Date().toISOString() });
   saveRows(STORE_KEY, scope, docs);
   if (andPrint) printVoucher("receipt", data);
-  numbering.reserve(scope, number);
+  numbering.markSaved(scope, number); // يكمل الاقتراح بعد هذا الرقم (ويتخطى الأرقام المحفوظة)
   resetForm();
   showToast(`تم حفظ وصل القبض رقم ${number}`, "success");
 }
