@@ -20,6 +20,11 @@ import receiptReport from "./pages/reports/receiptReport.js";
 import generalJournal from "./pages/registers/generalJournal.js";
 import generalLedger from "./pages/registers/generalLedger.js";
 import analyticalStatements from "./pages/registers/analyticalStatements.js"; // الكشوفات التحليلية
+// القوائم المالية
+import balanceSheet from "./pages/financial/balanceSheet.js";
+import currentOpsStatement from "./pages/financial/currentOpsStatement.js";
+import currentOpsReport from "./pages/financial/currentOpsReport.js";
+import currentOpsCompanies from "./pages/financial/currentOpsCompanies.js";
 import addCurrency from "./pages/settings/currencies.js";
 import addDepartment from "./pages/settings/departments.js";
 import addEntryType from "./pages/settings/entryTypes.js";
@@ -48,6 +53,10 @@ const PAGES = [
   generalJournal,
   generalLedger,
   analyticalStatements,
+  balanceSheet,
+  currentOpsStatement,
+  currentOpsReport,
+  currentOpsCompanies,
   monthlyBalances,
   monthlyTotals,
   trialAnnualBefore,
