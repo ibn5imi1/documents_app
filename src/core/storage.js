@@ -1,4 +1,4 @@
-import { state, DEPARTMENTS } from "./state.js";
+import { state, DEPARTMENTS, RENAMED_TYPES } from "./state.js";
 
 // للتخزين وضعان، يُختار أحدهما تلقائياً عند فتح البرنامج:
 //  1) وضع الخادم: عند فتحه عبر localhost (npm start) تُحفظ البيانات في ملف
@@ -196,7 +196,14 @@ export function hasRows(storeKey, scope) {
 
 // نرجع نسخة، فلا يغيّر أحد البيانات المخزنة بالخطأ قبل الحفظ
 export function loadRows(storeKey, scope) {
-  return structuredClone(cache[dbKey(storeKey, scope)] ?? []);
+  const rows = structuredClone(cache[dbKey(storeKey, scope)] ?? []);
+  // مستندات القيد المحفوظة بأسماء أنواع قديمة تُقرأ بالاسم الجديد
+  if (storeKey === "journal-vouchers") {
+    for (const row of rows) {
+      if (row && RENAMED_TYPES[row.type]) row.type = RENAMED_TYPES[row.type];
+    }
+  }
+  return rows;
 }
 
 export function saveRows(storeKey, scope, rows) {

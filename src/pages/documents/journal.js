@@ -5,6 +5,12 @@ import {
   ENTRY_TYPES,
   OPENING_TYPE,
   REVENUE_TYPE,
+  TAX_TYPE,
+  EXPENSES_CLOSE_TYPE,
+  REVENUES_CLOSE_TYPE,
+  ACTIVITY_CLOSE_TYPE,
+  CLOSING_TYPES,
+  ONCE_PER_YEAR_TYPES,
   DEFAULT_CURRENCY,
 } from "../../core/state.js";
 import { printVoucher } from "../../core/voucherPrint.js";
@@ -18,6 +24,9 @@ import { navigate } from "../../core/nav.js";
 import { createNumbering } from "../../core/numbering.js";
 import {
   blockIfLocked,
+  usedEntryTypes,
+  closingStarted,
+  closingStartedText,
   dateYearError,
   defaultDate,
 } from "../../core/fiscalYear.js";
@@ -71,7 +80,7 @@ el.innerHTML = `
       <div class="host-date"></div></div>
 
     <label class="check span-4 auto-close hidden">
-      <input class="f-auto-close" type="checkbox" /> غلق تلقائي
+      <input class="f-auto-close" type="checkbox" /> <span class="auto-close-label">غلق تلقائي</span>
     </label>
 
     <!-- قيد إثبات الإيرادات: يُملأ من وصولات القبض في الفترة المحددة -->
@@ -165,8 +174,50 @@ fillTypeSelect(typeSelect);
 fillCurrencySelect(currencySelect);
 window.addEventListener("settings-changed", () => {
   fillTypeSelect(typeSelect);
+  syncTypeOptions();
   fillCurrencySelect(currencySelect);
 });
+
+/* ================== الأنواع التي لا تتكرر ================== */
+// القيد الافتتاحي والقيد الختامي وقيود الغلق: مرة واحدة فقط في السنة المالية.
+// النوع المستخدم يظهر رمادياً في القائمة والمؤشر عليه دائرة عليها خط (لا يمكن اختياره).
+// وبعد قيد غلق المصروفات أو الإيرادات: المستند الجديد لا يكون إلا من قيود الغلق الباقية
+// ترتيب الغلق: غلق المصروفات وغلق الإيرادات (بأي ترتيب، والاثنان مطلوبان)
+// ← القيد الختامي / إثبات ضريبة الدخل ← قيد غلق النشاط الجاري
+function typeBlockReason(type, scope, exceptId, isNew) {
+  const used = usedEntryTypes(scope, exceptId);
+  if (ONCE_PER_YEAR_TYPES.includes(type) && used.has(type))
+    return `«${type}» موجود مسبقاً في السنة المالية ${state.year} (مرة واحدة فقط في السنة)`;
+  if (isNew && closingStarted(scope) && !CLOSING_TYPES.includes(type))
+    return closingStartedText();
+  if (
+    type === TAX_TYPE &&
+    !(used.has(EXPENSES_CLOSE_TYPE) && used.has(REVENUES_CLOSE_TYPE))
+  )
+    return `«${TAX_TYPE}» يأتي بعد «${EXPENSES_CLOSE_TYPE}» و«${REVENUES_CLOSE_TYPE}»`;
+  if (type === ACTIVITY_CLOSE_TYPE && !used.has(TAX_TYPE))
+    return `«${ACTIVITY_CLOSE_TYPE}» يأتي بعد «${TAX_TYPE}»`;
+  return "";
+}
+
+function syncTypeOptions() {
+  const isNew = editingId === null;
+  const scope = isNew ? state.dept : editingScope;
+  for (const option of typeSelect.options) {
+    const reason = typeBlockReason(option.value, scope, editingId, isNew);
+    // نوع المستند المحفوظ نفسه (عند التعديل) يبقى متاحاً
+    option.title = reason;
+    option.disabled = Boolean(reason);
+  }
+  // النوع المختار صار غير متاح (مستند جديد): ننتقل لأول نوع متاح
+  const selected = typeSelect.options[typeSelect.selectedIndex];
+  if (isNew && selected?.disabled && !typeSelect.disabled) {
+    const first = [...typeSelect.options].find((o) => !o.disabled);
+    if (first) typeSelect.value = first.value;
+  }
+}
+window.addEventListener("docs-changed", () => syncTypeOptions());
+window.addEventListener("year-changed", () => syncTypeOptions());
 
 /* ================== رقم المستند ================== */
 const numberInput = $(".f-number", el);
@@ -187,12 +238,12 @@ function applyOpeningRule() {
 /* ================== الغلق التلقائي (قيد غلق المصروفات) ================== */
 // أنواع قيود الغلق التي تدعم الغلق التلقائي: الحسابات التي تُجلب (بأول رقم) واسم ما يُغلق
 const CLOSE_RULES = {
-  "قيد غلق المصروفات": {
+  [EXPENSES_CLOSE_TYPE]: {
     prefix: /^3/,
     side: "credit",
     label: "مصروفات (حسابات تبدأ بـ 3)",
   },
-  "قيد غلق إيرادات": {
+  [REVENUES_CLOSE_TYPE]: {
     prefix: /^4/,
     side: "debit",
     label: "إيرادات (حسابات تبدأ بـ 4)",
@@ -200,12 +251,15 @@ const CLOSE_RULES = {
 };
 const PAYMENT_STORE = "payment-vouchers"; // مستندات الصرف (نفس مفتاح payment.js)
 const EXPENSE_COUNTER_ACCOUNT = "2691"; // الحساب المقابل (مدين)
-const SKIPPED_TYPES = [
-  "قيد افتتاحي",
-  "قيد ختامي",
-  "قيد غلق المصروفات",
-  "قيد غلق إيرادات",
-  "قيد غلق النشاط التجاري",
+const SKIPPED_TYPES = [OPENING_TYPE, ...CLOSING_TYPES];
+// القيد الختامي / إثبات ضريبة الدخل: 15% من رصيد 2691 (مدين 2691، دائن 2585)
+const TAX_ACCOUNT = "2585";
+const TAX_RATE = 15;
+// قيد غلق النشاط الجاري: رصيد 2691 (بعد القيد الختامي) في المدين، ويُوزَّع في الدائن:
+// 95% للحساب 2631 و5% للحساب 2625 (بأرقام صحيحة بلا كسور)
+const ACTIVITY_SHARES = [
+  { account: "2631", percent: 95 },
+  { account: "2625", percent: 5 },
 ];
 
 // قفل الجدول بالكامل أثناء الغلق التلقائي (لا إضافة ولا حذف ولا تعديل)
@@ -220,10 +274,16 @@ function setTableLocked(locked) {
   if (!locked) tbody.querySelectorAll("tr").forEach(syncLock); // يعود قفل المدين/الدائن المعتاد
 }
 
-// الخيار يظهر فقط مع نوع «قيد غلق المصروفات»
+// الخيار يظهر مع «قيد غلق المصروفات» و«قيد غلق إيرادات» (غلق تلقائي)،
+// ومع «قيد ختامي / إثبات ضريبة الدخل» (احتساب تلقائي)
 function syncAutoClose() {
-  const show = Boolean(CLOSE_RULES[typeSelect.value]);
+  const isTax = typeSelect.value === TAX_TYPE;
+  const isCalc = isTax || typeSelect.value === ACTIVITY_CLOSE_TYPE;
+  const show = isCalc || Boolean(CLOSE_RULES[typeSelect.value]);
   $(".auto-close", el).classList.toggle("hidden", !show);
+  $(".auto-close-label", el).textContent = isCalc
+    ? "احتساب تلقائي"
+    : "غلق تلقائي";
   if (!show && autoClose.checked) {
     autoClose.checked = false;
     setTableLocked(false);
@@ -301,8 +361,123 @@ function applyAutoClose() {
   showToast(`تم جلب بيانات سنة ${year}: ${rows.length} حساب`, "success");
 }
 
+/* ================== الاحتساب التلقائي لضريبة الدخل ================== */
+// رصيد الحساب 2691 (وأبنائه) كما في سجل الأستاذ العام للسنة المختارة:
+// الرصيد الافتتاحي + حركات مستندات الصرف والقيد (عدا البطالة والمستند الجاري تعديله)
+// يرجع رصيداً موقّعاً بالألف: موجب = مدين، سالب = دائن
+function activityBalance() {
+  let net = 0;
+  const add = (doc, isJournal) => {
+    if (doc.cancelled || (isJournal && doc.id === editingId)) return;
+    for (const line of doc.lines ?? []) {
+      const number = String(line.accountNumber ?? "").trim();
+      if (!number.startsWith(EXPENSE_COUNTER_ACCOUNT)) continue;
+      net +=
+        Math.round((Number(line.debit) || 0) * 1000) -
+        Math.round((Number(line.credit) || 0) * 1000);
+    }
+  };
+  loadVisible(PAYMENT_STORE, state.dept).forEach((doc) => add(doc, false));
+  loadVisible(STORE_KEY, state.dept).forEach((doc) => add(doc, true));
+  return net;
+}
+
+function applyAutoTax() {
+  const net = activityBalance();
+  if (net === 0) {
+    autoClose.checked = false;
+    return showToast(
+      `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} صفر في سنة ${state.year}: أضف قيد غلق المصروفات وقيد غلق الإيرادات أولاً`,
+      "warn",
+    );
+  }
+  if (net > 0) {
+    autoClose.checked = false;
+    return showToast(
+      `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} مدين (خسارة) بمبلغ ${fmtMilli(net)}: لا تُحتسب ضريبة دخل`,
+      "warn",
+    );
+  }
+
+  const balance = -net;
+  const tax = Math.round((balance * TAX_RATE) / 100);
+  tbody.replaceChildren();
+  setLine(addLine(), EXPENSE_COUNTER_ACCOUNT, tax, 0); // المدين: 2691
+  setLine(addLine(), TAX_ACCOUNT, 0, tax); // الدائن: 2585
+  updateTotals();
+  setTableLocked(true);
+
+  const statement = $(".f-statement", el);
+  if (!statement.value.trim()) {
+    statement.value = `إثبات ضريبة الدخل بنسبة ${TAX_RATE}% من رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} البالغ ${fmtMilli(balance)} ${currencySelect.value}`;
+  }
+  if (!accountMap.has(TAX_ACCOUNT)) {
+    return showToast(
+      `الحساب ${TAX_ACCOUNT} غير موجود في الدليل المحاسبي: أضفه قبل الحفظ`,
+      "warn",
+    );
+  }
+  showToast(
+    `ضريبة الدخل ${TAX_RATE}% من ${fmtMilli(balance)} = ${fmtMilli(tax)}`,
+    "success",
+  );
+}
+
+/* ================== الاحتساب التلقائي لقيد غلق النشاط الجاري ================== */
+function applyAutoActivity() {
+  const net = activityBalance(); // يشمل القيد الختامي (ضريبة الدخل)
+  if (net >= 0) {
+    autoClose.checked = false;
+    return showToast(
+      net === 0
+        ? `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} صفر في سنة ${state.year}`
+        : `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} مدين (خسارة) بمبلغ ${fmtMilli(net)}: لا يوزَّع`,
+      "warn",
+    );
+  }
+
+  const balance = -net;
+  // الأرقام تُقرَّب إلى عدد صحيح، والفرق (إن وُجد) يُضاف للحساب الأول حتى يتوازن القيد
+  const [main, ...rest] = ACTIVITY_SHARES;
+  const parts = rest.map(({ account, percent }) => ({
+    account,
+    amount: Math.round((balance * percent) / 100 / 1000) * 1000,
+  }));
+  const restTotal = parts.reduce((sum, p) => sum + p.amount, 0);
+  parts.unshift({ account: main.account, amount: balance - restTotal });
+
+  tbody.replaceChildren();
+  setLine(addLine(), EXPENSE_COUNTER_ACCOUNT, balance, 0); // المدين: 2691
+  for (const { account, amount } of parts)
+    setLine(addLine(), account, 0, amount);
+  updateTotals();
+  setTableLocked(true);
+
+  const statement = $(".f-statement", el);
+  if (!statement.value.trim()) {
+    statement.value = `غلق رصيد النشاط الجاري (${EXPENSE_COUNTER_ACCOUNT}) البالغ ${fmtMilli(balance)} ${currencySelect.value}: ${ACTIVITY_SHARES.map((s) => `${s.percent}% للحساب ${s.account}`).join(" و")}`;
+  }
+  const missing = ACTIVITY_SHARES.map((s) => s.account).filter(
+    (a) => !accountMap.has(a),
+  );
+  if (missing.length) {
+    return showToast(
+      `الحساب ${missing.join(" و")} غير موجود في الدليل المحاسبي: أضفه قبل الحفظ`,
+      "warn",
+    );
+  }
+  showToast(
+    `رصيد النشاط الجاري ${fmtMilli(balance)}: ${parts.map((p) => `${p.account} = ${fmtMilli(p.amount)}`).join("، ")}`,
+    "success",
+  );
+}
+
 autoClose.addEventListener("change", () => {
-  if (autoClose.checked) return applyAutoClose();
+  if (autoClose.checked) {
+    if (typeSelect.value === TAX_TYPE) return applyAutoTax();
+    if (typeSelect.value === ACTIVITY_CLOSE_TYPE) return applyAutoActivity();
+    return applyAutoClose();
+  }
   // إلغاء الخيار: يُفتح الجدول ويعود إلى سطرين فارغين
   setTableLocked(false);
   tbody.replaceChildren();
@@ -675,6 +850,8 @@ function resetForm() {
   signers.clear();
   clearRevenue();
   applyOpeningRule(); // أول مستند (رقم 1) يصبح قيداً افتتاحياً بتاريخ 1/1
+  syncTypeOptions(); // الأنواع المستخدمة في السنة لا تُختار مرة أخرى
+  syncAutoClose();
 
   tbody.replaceChildren();
   addLine();
@@ -708,6 +885,7 @@ function loadForEdit(doc) {
   revFrom.setValue(doc.revenueFrom ?? "");
   revTo.setValue(doc.revenueTo ?? "");
   applyOpeningRule();
+  syncTypeOptions();
 
   tbody.replaceChildren();
   for (const line of doc.lines?.length ? doc.lines : [{}]) {
@@ -765,6 +943,18 @@ function save(andPrint = false) {
   // المستند رقم 1 هو القيد الافتتاحي: نوعه «قيد افتتاحي» (والتاريخ حر)
   if (n === 1 && type !== OPENING_TYPE) {
     return message("error", "المستند رقم 1 يجب أن يكون من نوع «قيد افتتاحي»");
+  }
+
+  // القيد الافتتاحي والختامي وقيود الغلق مرة واحدة في السنة،
+  // وبعد غلق المصروفات أو الإيرادات لا يُضاف إلا قيود الغلق الباقية
+  if (!cancelled) {
+    const reason = typeBlockReason(
+      type,
+      isNew ? state.dept : editingScope,
+      editingId,
+      isNew,
+    );
+    if (reason) return message("error", reason);
   }
 
   // المستند الجديد يُحفظ في القسم المختار حالياً (وإذا كان "الكل" يظهر في كل الأقسام)
@@ -936,6 +1126,8 @@ function render() {
       applyOpeningRule();
     }
   }
+
+  syncTypeOptions();
 
   // نحدّث قوائم مراكز التكلفة في الأسطر (قد تكون أُضيفت مراكز جديدة)
   tbody.querySelectorAll("tr").forEach((tr) => {

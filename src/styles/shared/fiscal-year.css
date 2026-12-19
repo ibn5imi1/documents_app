@@ -47,3 +47,125 @@ body.year-locked .lock-hide {
     display: none !important;
   }
 }
+
+/* ===== بدأ الغلق (قيد غلق المصروفات أو الإيرادات): لا مستند صرف أو قبض جديد ===== */
+/* المؤشر على الصفحة دائرة عليها خط، والحقول لا تُكتب */
+.page.closing-blocked {
+  cursor: not-allowed;
+}
+.page.closing-blocked > :not(.page-title):not(.closing-banner) {
+  pointer-events: none;
+  user-select: none;
+  filter: grayscale(0.6);
+  opacity: 0.6;
+}
+
+.closing-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #92400e;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ===== نافذة «تغيير السنة المالية»: ظهور واختفاء ناعم، والمحتوى في المنتصف ===== */
+dialog.notice-dialog {
+  width: 340px;
+  padding: 28px 26px 24px;
+  text-align: center;
+  animation: notice-in 0.25s ease-out;
+}
+dialog.notice-dialog::backdrop {
+  animation: notice-fade-in 0.25s ease-out;
+}
+dialog.notice-dialog.closing {
+  animation: notice-out 0.2s ease-in forwards;
+}
+dialog.notice-dialog.closing::backdrop {
+  animation: notice-fade-out 0.2s ease-in forwards;
+}
+.notice-dialog .notice-title {
+  color: var(--primary);
+  margin-bottom: 8px;
+}
+.notice-dialog .notice-big {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.2;
+  margin: 4px 0 6px;
+}
+.notice-dialog .notice-text {
+  line-height: 1.7;
+  margin-bottom: 18px;
+  color: #4b5563;
+}
+.notice-dialog .notice-actions {
+  display: flex;
+  justify-content: center;
+}
+.notice-dialog .btn-ok {
+  min-width: 120px;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes notice-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@keyframes notice-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes notice-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* بيانات السنة الجديدة تظهر تدريجياً */
+#content.year-fade {
+  animation: year-fade 0.35s ease-out;
+}
+@keyframes year-fade {
+  from {
+    opacity: 0.25;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.notice-dialog,
+  dialog.notice-dialog::backdrop,
+  #content.year-fade {
+    animation: none;
+  }
+}

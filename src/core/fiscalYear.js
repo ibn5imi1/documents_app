@@ -1,7 +1,13 @@
-import { state, DEPARTMENTS, CLOSING_TYPES } from "./state.js";
+import {
+  state,
+  DEPARTMENTS,
+  CLOSING_TYPES,
+  CLOSING_START_TYPES,
+} from "./state.js";
 import { loadRows, visibleScopes } from "./storage.js";
 import { todayISO } from "./dates.js";
 import { showToast } from "./toast.js";
+import { showNotice } from "./confirm.js";
 
 // ===== السنة المالية =====
 // - السنة المالية = سنة تاريخ المستند (من 1/1 إلى 12/31).
@@ -57,6 +63,45 @@ export function fiscalYears() {
   // (بعد أول حفظ فيها تصبح سنة بحركات، وتظهر التي قبلها، وهكذا)
   years.add(String(Math.min(...[...years].map(Number)) - 1));
   return [...years].sort((a, b) => b.localeCompare(a));
+}
+
+// أنواع القيود المستخدمة في السنة المختارة (غير البطالة) فيما يظهر في الجهة dept.
+// exceptId: المستند الجاري تعديله لا يُحسب
+export function usedEntryTypes(dept = state.dept, exceptId = null) {
+  const types = new Set();
+  for (const scope of visibleScopes(dept)) {
+    for (const doc of loadRows(JOURNAL_STORE, scope)) {
+      if (doc.cancelled || doc.id === exceptId) continue;
+      if (yearOf(doc.date) === String(state.year)) types.add(doc.type);
+    }
+  }
+  return types;
+}
+
+// بدأ الغلق؟ (فيها قيد غلق المصروفات أو قيد غلق الإيرادات): لا يُضاف بعدها أي مستند
+// جديد (صرف أو قبض أو قيد) إلا قيود الغلق الباقية
+export function closingStarted(dept = state.dept) {
+  const used = usedEntryTypes(dept);
+  return CLOSING_START_TYPES.some((type) => used.has(type));
+}
+
+export const closingStartedText = () =>
+  `بدأ غلق السنة المالية ${state.year} (تم قيد غلق المصروفات أو الإيرادات): لا يمكن إضافة مستند جديد`;
+
+// صفحة إدخال (صرف / قبض): بعد بدء الغلق تُقفل الصفحة للمستند الجديد
+// (الصفحة رمادية والمؤشر دائرة عليها خط). editing = true عند تعديل مستند محفوظ
+export function applyClosingBlock(pageEl, editing) {
+  const blocked = !editing && closingStarted();
+  pageEl.classList.toggle("closing-blocked", blocked);
+  let banner = pageEl.querySelector(".closing-banner");
+  if (!blocked) return banner?.remove();
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.className = "closing-banner";
+    pageEl.querySelector(".page-title")?.after(banner) ??
+      pageEl.prepend(banner);
+  }
+  banner.textContent = `🔒 ${closingStartedText()}`;
 }
 
 // السنة المختارة مغلقة؟ (للعرض فقط)
@@ -130,6 +175,21 @@ export function initFiscalYear(selectEl, onChange) {
     applyLock();
     window.dispatchEvent(new Event("year-changed"));
     onChange?.();
+    // البيانات الجديدة تظهر بحركة ناعمة
+    const content = document.getElementById("content");
+    if (content) {
+      content.classList.remove("year-fade");
+      void content.offsetWidth; // إعادة تشغيل الحركة
+      content.classList.add("year-fade");
+    }
+    // تنبيه: أنت الآن في السنة المالية المختارة
+    showNotice(
+      "تغيير السنة المالية",
+      isLocked()
+        ? "أنت الآن في هذه السنة المالية (مغلقة: للعرض فقط)"
+        : "أنت الآن في هذه السنة المالية",
+      state.year,
+    );
   });
   // أي حفظ أو حذف قد يضيف سنة جديدة أو يغلق سنة
   for (const name of [

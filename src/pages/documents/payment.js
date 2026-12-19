@@ -10,6 +10,9 @@ import { navigate } from "../../core/nav.js";
 import { createNumbering } from "../../core/numbering.js";
 import {
   blockIfLocked,
+  applyClosingBlock,
+  closingStarted,
+  closingStartedText,
   dateYearError,
   defaultDate,
 } from "../../core/fiscalYear.js";
@@ -308,6 +311,7 @@ function resetForm() {
   addLine();
   updateTotals();
   message("", "");
+  applyClosingBlock(el, false);
 }
 
 // يُستدعى من صفحة الكشف: يملأ الحقول بمستند محفوظ
@@ -344,12 +348,16 @@ function loadForEdit(doc) {
     syncLock(tr);
   }
   updateTotals();
+  applyClosingBlock(el, true); // تعديل مستند محفوظ مسموح
 }
 
 /* ================== الحفظ ================== */
 function save(andPrint = false) {
   if (blockIfLocked()) return; // السنة المالية مغلقة: للعرض فقط
   const isNew = editingId === null;
+  // بدأ الغلق (قيد غلق المصروفات أو الإيرادات): لا مستند جديد
+  if (isNew && closingStarted())
+    return showToast(closingStartedText(), "delete");
   const date = docDate.getValue();
   const cancelled = $(".f-cancelled", el).checked;
 
@@ -521,6 +529,7 @@ function render() {
     setNumber(numbering.next(state.dept));
 
   tbody.querySelectorAll("tr").forEach(updateName);
+  applyClosingBlock(el, editingId !== null);
 }
 
 resetForm();
