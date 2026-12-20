@@ -169,3 +169,54 @@ dialog.notice-dialog.closing::backdrop {
     animation: none;
   }
 }
+
+/* ===== زر «فتح الغلق» في شريط السنة المغلقة ===== */
+#year-lock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#year-lock-banner .btn-unlock-year {
+  background: #fff;
+  color: #4b5563;
+  font-weight: 700;
+  padding: 6px 16px;
+  border-radius: 8px;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+#year-lock-banner .btn-unlock-year:hover {
+  background: #fde68a;
+  transform: translateY(-1px);
+}
+
+/* ===== نافذة التحذير / التأكيد (فتح الغلق) ===== */
+dialog.notice-dialog {
+  max-width: 92vw;
+}
+dialog.notice-dialog:has(.notice-items:not([hidden])) {
+  width: 440px;
+}
+.notice-dialog [hidden] {
+  display: none !important;
+}
+.notice-dialog.warn .notice-title,
+.notice-dialog.warn .notice-big {
+  color: var(--danger);
+}
+.notice-dialog .notice-items {
+  list-style: none;
+  margin: -8px 0 18px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f3f4f6;
+  text-align: center;
+  line-height: 2;
+  font-weight: 700;
+}
+.notice-dialog .notice-actions {
+  gap: 10px;
+}

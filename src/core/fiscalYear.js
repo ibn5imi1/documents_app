@@ -4,10 +4,10 @@ import {
   CLOSING_TYPES,
   CLOSING_START_TYPES,
 } from "./state.js";
-import { loadRows, visibleScopes } from "./storage.js";
+import { loadRows, saveRows, visibleScopes } from "./storage.js";
 import { todayISO } from "./dates.js";
 import { showToast } from "./toast.js";
-import { showNotice } from "./confirm.js";
+import { showNotice, showDialog } from "./confirm.js";
 
 // ===== السنة المالية =====
 // - السنة المالية = سنة تاريخ المستند (من 1/1 إلى 12/31).
@@ -156,7 +156,87 @@ export function applyLock() {
     banner.id = "year-lock-banner";
     document.getElementById("content")?.prepend(banner);
   }
-  banner.textContent = `🔒 السنة المالية ${state.year} مغلقة — للعرض فقط (لا إضافة ولا تعديل ولا حذف)`;
+  banner.replaceChildren();
+  const label = document.createElement("span");
+  label.textContent = `🔒 السنة المالية ${state.year} مغلقة — للعرض فقط (لا إضافة ولا تعديل ولا حذف)`;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-unlock-year";
+  button.textContent = "فتح الغلق";
+  button.addEventListener("click", reopenYear);
+  banner.append(label, button);
+}
+
+/* ================== فتح الغلق ================== */
+// قيود الغلق في السنة المختارة (فيما يظهر في هذه الجهة)، غير البطالة
+function closingDocs() {
+  const docs = [];
+  for (const scope of visibleScopes(state.dept)) {
+    for (const doc of loadRows(JOURNAL_STORE, scope)) {
+      if (
+        !doc.cancelled &&
+        yearOf(doc.date) === String(state.year) &&
+        CLOSING_TYPES.includes(doc.type)
+      )
+        docs.push({ ...doc, scope });
+    }
+  }
+  // بترتيب الغلق: المصروفات والإيرادات ثم الختامي ثم النشاط الجاري
+  const order = (doc) =>
+    doc.type === CLOSING_TYPES[0] ? 2 : doc.type === CLOSING_TYPES[3] ? 3 : 1;
+  return docs.sort(
+    (a, b) =>
+      order(a) - order(b) || parseInt(a.number, 10) - parseInt(b.number, 10),
+  );
+}
+
+const describe = (doc) => `${doc.type} (مستند قيد رقم ${doc.number})`;
+
+// زر «فتح الغلق»: تحذير بما سيُحذف ← موافق ← حذف قيود الغلق ← تأكيد بما حُذف
+async function reopenYear() {
+  const docs = closingDocs();
+  if (!docs.length) return applyLock();
+  const year = state.year;
+
+  const ok = await showDialog({
+    title: "تحذير: فتح غلق السنة المالية",
+    big: year,
+    text: "سيتم فتح السنة المالية وحذف قيود الغلق التالية نهائياً:",
+    items: docs.map(describe),
+    okText: "موافق",
+    cancelText: "إلغاء",
+    warn: true,
+  });
+  if (!ok) return;
+
+  // الحذف من كل جهة حُفظ فيها القيد
+  const ids = new Set(docs.map((doc) => doc.id));
+  for (const scope of new Set(docs.map((doc) => doc.scope))) {
+    const rows = loadRows(JOURNAL_STORE, scope);
+    saveRows(
+      JOURNAL_STORE,
+      scope,
+      rows.filter(
+        (doc) =>
+          !(
+            ids.has(doc.id) &&
+            !doc.cancelled &&
+            yearOf(doc.date) === String(year) &&
+            CLOSING_TYPES.includes(doc.type)
+          ),
+      ),
+    );
+  }
+  refreshFiscalYear();
+  // تحديث الصفحة المفتوحة بالبيانات الجديدة
+  window.dispatchEvent(new Event("data-refreshed"));
+
+  await showDialog({
+    title: "تم فتح الغلق",
+    big: year,
+    text: "تم فتح السنة المالية وحذف:",
+    items: docs.map(describe),
+  });
 }
 
 export function refreshFiscalYear() {

@@ -1,6 +1,7 @@
 // journalReport
 import { state, DEPARTMENTS } from "../../core/state.js";
 import { printVoucher } from "../../core/voucherPrint.js";
+import { openDocDetails } from "../../core/docDetails.js";
 import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
 import { $, toLatin } from "../../core/utils.js";
 import { formatDate } from "../../core/dates.js";
@@ -310,6 +311,7 @@ function buildRow(doc, index) {
   const actions = document.createElement("div");
   actions.className = "actions";
   actions.append(
+    button("كشف", "", () => openDocDetails("journal", doc)),
     button("طباعة", "", () => printVoucher("journal", doc)),
     button("تعديل", "lock-hide", () => edit(doc)),
     button("حذف", "btn-danger lock-hide", () => askDelete(doc)),
@@ -323,7 +325,7 @@ function buildRow(doc, index) {
     b.style.flex = "0 0 auto";
   }
   actionsCell.style.whiteSpace = "nowrap";
-  actionsCell.style.minWidth = "210px";
+  actionsCell.style.minWidth = "270px";
   actionsCell.append(actions);
   tr.append(actionsCell);
 
