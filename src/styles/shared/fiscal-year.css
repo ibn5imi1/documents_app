@@ -31,6 +31,7 @@ body.year-locked #page-payment,
 body.year-locked #page-journal,
 body.year-locked #page-receipt {
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
   filter: grayscale(0.6);
   opacity: 0.75;
@@ -55,6 +56,7 @@ body.year-locked .lock-hide {
 }
 .page.closing-blocked > :not(.page-title):not(.closing-banner) {
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
   filter: grayscale(0.6);
   opacity: 0.6;
@@ -219,4 +221,9 @@ dialog.notice-dialog:has(.notice-items:not([hidden])) {
 }
 .notice-dialog .notice-actions {
   gap: 10px;
+}
+
+/* اسم الجهة المستفيدة في النافذة قد يكون طويلاً: يلتف على أكثر من سطر */
+.notice-dialog .notice-big {
+  overflow-wrap: anywhere;
 }
