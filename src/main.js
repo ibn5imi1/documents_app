@@ -41,6 +41,7 @@ import awwaliyat from "./pages/awwaliyat/awwaliyat.js"; // «الأوليات»:
 import { initDeptSidebar } from "./core/deptSidebar.js";
 import { initFiscalYear } from "./core/fiscalYear.js"; // السنة المالية بجانب الجهة المستفيدة // شعار القسم وملفاته في القائمة الجانبية
 import { checkLogin, getOrgProfile } from "./core/appProfile.js";
+import { showNotice } from "./core/confirm.js"; // نافذة «تغيير الجهة المستفيدة»
 import { attachPrintButtons } from "./core/printDesigner.js";
 import "./core/forgotPassword.js"; // «نسيت كلمة المرور؟» في شاشة الدخول
 
@@ -141,6 +142,21 @@ fillDeptSelect();
 deptSelect.addEventListener("change", () => {
   state.dept = deptSelect.value;
   window.dispatchEvent(new Event("dept-changed"));
+  // نفس نافذة «تغيير السنة المالية»: البيانات تظهر بحركة ناعمة ثم تنبيه بالجهة المختارة
+  const content = document.getElementById("content");
+  if (content) {
+    content.classList.remove("year-fade");
+    void content.offsetWidth; // إعادة تشغيل الحركة
+    content.classList.add("year-fade");
+  }
+  const isAll = state.dept === "all" || !(state.dept in DEPARTMENTS);
+  showNotice(
+    "تغيير الجهة المستفيدة",
+    isAll
+      ? "أنت الآن تعرض كل الجهات المستفيدة"
+      : "أنت الآن في هذه الجهة المستفيدة",
+    isAll ? "الكل" : DEPARTMENTS[state.dept],
+  );
   // «الأوليات» خاصة بكل قسم: عند اختيار «الكل» نرجع للصفحة الرئيسية
   if (state.dept === "all" && currentPageId === "page-awwaliyat") {
     return showPage("page-home");
