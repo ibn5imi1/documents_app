@@ -1,4 +1,4 @@
-import { state, DEPARTMENTS, RENAMED_TYPES } from "./state.js";
+import { state, RENAMED_TYPES } from "./state.js";
 
 // للتخزين وضعان، يُختار أحدهما تلقائياً عند فتح البرنامج:
 //  1) وضع الخادم: عند فتحه عبر localhost (npm start) تُحفظ البيانات في ملف
@@ -217,11 +217,9 @@ export function saveRows(storeKey, scope, rows) {
     window.dispatchEvent(new Event("docs-changed"));
 }
 
-// الأقسام التي تظهر سجلاتها عند اختيار القسم scope:
-// - قسم محدد: سجلاته + سجلات "الكل"
-// - الكل: سجلات كل الأقسام
-export const visibleScopes = (scope) =>
-  scope === "all" ? Object.keys(DEPARTMENTS) : [scope, "all"];
+// كل جهة مستفيدة (ومنها «الكل») مستقلة تماماً: لا يظهر فيها إلا ما حُفظ فيها
+// (قوائمها وسنتها المالية وغلقها خاصة بها، وما يُضاف في «الكل» لا يظهر في غيرها)
+export const visibleScopes = (scope) => [scope];
 
 // السنة المالية: السجل الذي له تاريخ يظهر فقط في سنة تاريخه
 // (السجلات بلا تاريخ، مثل مراكز التكلفة، تظهر في كل السنوات)
@@ -244,6 +242,8 @@ export function scopeHasData(scope) {
     ([key, rows]) =>
       key.startsWith("docs:") &&
       key.endsWith(suffix) &&
+      // السنوات المالية المضافة يدوياً ليست بيانات تمنع حذف الجهة
+      !key.startsWith("docs:setting-fiscal-years:") &&
       Array.isArray(rows) &&
       rows.length > 0,
   );

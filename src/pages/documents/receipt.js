@@ -379,10 +379,7 @@ function setEditMode(doc) {
 }
 
 /* ================== وصل جديد ================== */
-const deptLabel = () =>
-  state.dept === "all"
-    ? "الكل (يظهر الوصل في جميع الجهات المستفيدة)"
-    : DEPARTMENTS[state.dept];
+const deptLabel = () => DEPARTMENTS[state.dept];
 
 function resetForm() {
   editingId = null;

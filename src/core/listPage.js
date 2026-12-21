@@ -1,10 +1,11 @@
 import { $ } from "./utils.js";
 import { showToast } from "./toast.js";
 import { confirmDelete } from "./confirm.js";
-import { getItems, addItem, removeItem } from "./settings.js";
+import { getItems, addItem, removeItem, renameItem } from "./settings.js";
 
 // صفحة إضافة عناصر إلى قائمة (عملات، أقسام، أنواع قيد...)
-// builtIn: عناصر أساسية تُعرض مقفلة (لا تُحذف)
+// builtIn: عناصر أساسية تُعرض مقفلة (لا تُحذف): أسماء، أو دالة ترجع [{ id, name }]
+// editable: زر «تعديل» لتغيير الاسم (وللعناصر الأساسية التي لها id أيضاً)
 // خلية التسلسل «ت»: تظهر دائماً وتتسع بحسب عدد خانات آخر رقم
 const SEQ_STYLE =
   "display:table-cell;width:var(--seq-w,56px);min-width:var(--seq-w,56px);text-align:center;white-space:nowrap";
@@ -18,6 +19,7 @@ export function createListPage({
   itemWord,
   hint,
   builtIn = [],
+  editable = false,
 }) {
   const el = document.createElement("section");
   el.id = id;
@@ -65,7 +67,63 @@ export function createListPage({
     if (text) errorTimer = setTimeout(() => (box.textContent = ""), 6000);
   }
 
-  function makeRow(number, name, item) {
+  // تعديل الاسم داخل السطر نفسه: حقل + حفظ / إلغاء
+  function startEdit(nameCell, actionCell, entry, restore) {
+    const field = document.createElement("input");
+    field.type = "text";
+    field.className = "a-edit-name";
+    field.value = entry.name;
+    field.style.cssText = "width:100%;min-width:180px";
+    nameCell.replaceChildren(field);
+
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "btn btn-small btn-primary";
+    save.textContent = "حفظ";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn btn-small";
+    cancel.textContent = "إلغاء";
+    cancel.style.marginInlineStart = "6px";
+    actionCell.replaceChildren(save, cancel);
+
+    const commit = () => {
+      if (field.value.trim() === entry.name) return render();
+      const result = renameItem(kind, entry.id, field.value);
+      if (!result.ok) {
+        showError(result.error);
+        return field.focus();
+      }
+      showError("");
+      render();
+      showToast(
+        `تم تعديل اسم ${itemWord}: «${result.oldName}» ← «${result.item.name}»`,
+        "success",
+      );
+    };
+    save.addEventListener("click", commit);
+    cancel.addEventListener("click", restore);
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") commit();
+      if (e.key === "Escape") restore();
+    });
+    field.focus();
+    field.select();
+  }
+
+  function editButton(nameCell, actionCell, entry) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-small btn-edit";
+    btn.textContent = "تعديل";
+    btn.style.marginInlineEnd = "6px";
+    btn.addEventListener("click", () =>
+      startEdit(nameCell, actionCell, entry, () => render()),
+    );
+    return btn;
+  }
+
+  function makeRow(number, name, item, base = null) {
     const tr = document.createElement("tr");
 
     const numCell = document.createElement("td");
@@ -76,6 +134,10 @@ export function createListPage({
     nameCell.textContent = name;
     const actionCell = document.createElement("td");
     actionCell.style.cssText = "width:1%;white-space:nowrap;text-align:center";
+
+    if (editable && (item || base?.id != null)) {
+      actionCell.append(editButton(nameCell, actionCell, item ?? base));
+    }
 
     if (item) {
       const btn = document.createElement("button");
@@ -100,7 +162,11 @@ export function createListPage({
     tbody.replaceChildren();
 
     let number = 0;
-    for (const name of builtIn) tbody.append(makeRow(++number, name, null));
+    const bases = typeof builtIn === "function" ? builtIn() : builtIn;
+    for (const base of bases) {
+      const entry = typeof base === "string" ? { name: base } : base;
+      tbody.append(makeRow(++number, entry.name, null, entry));
+    }
     for (const item of items) tbody.append(makeRow(++number, item.name, item));
 
     // عرض عمود «ت» يتسع تلقائياً (3 خانات، 4 خانات...)

@@ -35,7 +35,7 @@ import { amountToWords } from "../../core/amountWords.js";
 
 export const STORE_KEY = "journal-vouchers"; // المستندات تُحفظ لكل قسم على حدة
 const ACCOUNTS_STORE = "accounts"; // الدليل المحاسبي (مشترك لكل الأقسام)
-const COSTCENTERS_STORE = "costcenters"; // مراكز التكلفة (لكل قسم + "الكل")
+const COSTCENTERS_STORE = "costcenters"; // مراكز التكلفة (لكل قسم على حدة)
 
 // الأنواع والقيد الافتتاحي معرَّفة في state.js (والأنواع تُضاف من «إضافات ← نوع قيد جديد»)
 export { ENTRY_TYPES, OPENING_TYPE };
@@ -190,12 +190,19 @@ function typeBlockReason(type, scope, exceptId, isNew) {
     return `«${type}» موجود مسبقاً في السنة المالية ${state.year} (مرة واحدة فقط في السنة)`;
   if (isNew && closingStarted(scope) && !CLOSING_TYPES.includes(type))
     return closingStartedText();
-  if (
-    type === TAX_TYPE &&
-    !(used.has(EXPENSES_CLOSE_TYPE) && used.has(REVENUES_CLOSE_TYPE))
-  )
+  // الإيرادات صفر: لا حاجة لقيد غلق الإيرادات
+  const closedBoth =
+    used.has(EXPENSES_CLOSE_TYPE) &&
+    (used.has(REVENUES_CLOSE_TYPE) || !hasRevenues());
+  if (type === TAX_TYPE && !closedBoth)
     return `«${TAX_TYPE}» يأتي بعد «${EXPENSES_CLOSE_TYPE}» و«${REVENUES_CLOSE_TYPE}»`;
-  if (type === ACTIVITY_CLOSE_TYPE && !used.has(TAX_TYPE))
+  // عجز (الإيراد صفر أو أقل من المصروفات): لا ضريبة دخل، فيُفتح قيد غلق النشاط الجاري
+  // مباشرة بعد غلق المصروفات والإيرادات
+  if (
+    type === ACTIVITY_CLOSE_TYPE &&
+    !used.has(TAX_TYPE) &&
+    !(closedBoth && activityBalance(exceptId) > 0)
+  )
     return `«${ACTIVITY_CLOSE_TYPE}» يأتي بعد «${TAX_TYPE}»`;
   return "";
 }
@@ -256,7 +263,9 @@ const SKIPPED_TYPES = [OPENING_TYPE, ...CLOSING_TYPES];
 const TAX_ACCOUNT = "2585";
 const TAX_RATE = 15;
 // قيد غلق النشاط الجاري: رصيد 2691 (بعد القيد الختامي) في المدين، ويُوزَّع في الدائن:
-// 95% للحساب 2631 و5% للحساب 2625 (بأرقام صحيحة بلا كسور)
+// 95% للحساب 2631 و5% للحساب 2625 (بأرقام صحيحة بلا كسور).
+// وفي حالة العجز (رصيد 2691 مدين): المدين حساب العجز 2632 والدائن 2691
+const DEFICIT_ACCOUNT = "2632";
 const ACTIVITY_SHARES = [
   { account: "2631", percent: 95 },
   { account: "2625", percent: 5 },
@@ -313,6 +322,13 @@ function collectClosing(year, rule) {
     .sort((a, b) => compareNumbers(a[0], b[0]));
 }
 
+// هل في السنة المختارة إيرادات (حسابات تبدأ بـ 4)؟ إذا كانت صفراً لا يلزم قيد غلق الإيرادات
+function hasRevenues() {
+  return (
+    collectClosing(state.year, CLOSE_RULES[REVENUES_CLOSE_TYPE]).length > 0
+  );
+}
+
 function setLine(tr, number, debit, credit) {
   $(".in-acc", tr).value = number;
   // المبالغ بفاصلة الألف (1,234,567.5)
@@ -333,7 +349,12 @@ function applyAutoClose() {
   const rows = collectClosing(year, rule);
   if (!rows.length) {
     autoClose.checked = false;
-    return showToast(`لا توجد ${rule.label} في سنة ${year}`, "warn");
+    return showToast(
+      typeSelect.value === REVENUES_CLOSE_TYPE
+        ? `لا توجد إيرادات في سنة ${year}: لا حاجة لقيد غلق الإيرادات (يكمل الغلق بقيد غلق النشاط الجاري لإثبات العجز)`
+        : `لا توجد ${rule.label} في سنة ${year}`,
+      "warn",
+    );
   }
 
   tbody.replaceChildren();
@@ -365,10 +386,10 @@ function applyAutoClose() {
 // رصيد الحساب 2691 (وأبنائه) كما في سجل الأستاذ العام للسنة المختارة:
 // الرصيد الافتتاحي + حركات مستندات الصرف والقيد (عدا البطالة والمستند الجاري تعديله)
 // يرجع رصيداً موقّعاً بالألف: موجب = مدين، سالب = دائن
-function activityBalance() {
+function activityBalance(exceptId = editingId) {
   let net = 0;
   const add = (doc, isJournal) => {
-    if (doc.cancelled || (isJournal && doc.id === editingId)) return;
+    if (doc.cancelled || (isJournal && doc.id === exceptId)) return;
     for (const line of doc.lines ?? []) {
       const number = String(line.accountNumber ?? "").trim();
       if (!number.startsWith(EXPENSE_COUNTER_ACCOUNT)) continue;
@@ -394,7 +415,7 @@ function applyAutoTax() {
   if (net > 0) {
     autoClose.checked = false;
     return showToast(
-      `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} مدين (خسارة) بمبلغ ${fmtMilli(net)}: لا تُحتسب ضريبة دخل`,
+      `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} مدين (عجز) بمبلغ ${fmtMilli(net)}: لا تُحتسب ضريبة دخل. انتقل إلى «${ACTIVITY_CLOSE_TYPE}» لإثبات العجز`,
       "warn",
     );
   }
@@ -424,14 +445,38 @@ function applyAutoTax() {
 }
 
 /* ================== الاحتساب التلقائي لقيد غلق النشاط الجاري ================== */
+// العجز (الإيراد صفر أو أقل من المصروفات، فرصيد 2691 مدين):
+// المدين حساب العجز 2632 والدائن 2691 بكامل الرصيد، فيُغلق 2691
+function applyDeficit(deficit) {
+  tbody.replaceChildren();
+  setLine(addLine(), DEFICIT_ACCOUNT, deficit, 0); // المدين: 2632
+  setLine(addLine(), EXPENSE_COUNTER_ACCOUNT, 0, deficit); // الدائن: 2691
+  updateTotals();
+  setTableLocked(true);
+
+  const statement = $(".f-statement", el);
+  if (!statement.value.trim()) {
+    statement.value = `إثبات العجز وغلق رصيد النشاط الجاري (${EXPENSE_COUNTER_ACCOUNT}) البالغ ${fmtMilli(deficit)} ${currencySelect.value} في حساب العجز ${DEFICIT_ACCOUNT}`;
+  }
+  if (!accountMap.has(DEFICIT_ACCOUNT)) {
+    return showToast(
+      `الحساب ${DEFICIT_ACCOUNT} غير موجود في الدليل المحاسبي: أضفه قبل الحفظ`,
+      "warn",
+    );
+  }
+  showToast(
+    `عجز بمبلغ ${fmtMilli(deficit)}: ${DEFICIT_ACCOUNT} مدين و${EXPENSE_COUNTER_ACCOUNT} دائن`,
+    "success",
+  );
+}
+
 function applyAutoActivity() {
   const net = activityBalance(); // يشمل القيد الختامي (ضريبة الدخل)
-  if (net >= 0) {
+  if (net > 0) return applyDeficit(net);
+  if (net === 0) {
     autoClose.checked = false;
     return showToast(
-      net === 0
-        ? `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} صفر في سنة ${state.year}`
-        : `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} مدين (خسارة) بمبلغ ${fmtMilli(net)}: لا يوزَّع`,
+      `رصيد الحساب ${EXPENSE_COUNTER_ACCOUNT} صفر في سنة ${state.year}`,
       "warn",
     );
   }
@@ -957,7 +1002,7 @@ function save(andPrint = false) {
     if (reason) return message("error", reason);
   }
 
-  // المستند الجديد يُحفظ في القسم المختار حالياً (وإذا كان "الكل" يظهر في كل الأقسام)
+  // المستند الجديد يُحفظ في القسم المختار حالياً (ولا يظهر إلا فيه)
   // والمستند المعدَّل يبقى في قسمه الأصلي
   const scope = isNew ? state.dept : editingScope;
   const docs = loadRows(STORE_KEY, scope);
@@ -1109,10 +1154,7 @@ $(".btn-new", el).addEventListener("click", () => {
 function render() {
   refreshAccounts();
   refreshCostCenters();
-  $(".dept-name", el).textContent =
-    state.dept === "all"
-      ? "الكل (يظهر المستند في جميع الجهات المستفيدة)"
-      : DEPARTMENTS[state.dept];
+  $(".dept-name", el).textContent = DEPARTMENTS[state.dept];
 
   // المستندات لكل قسم: عند تغيير القسم نبدأ مستنداً جديداً حتى لا يُحفظ في القسم الخطأ
   if (formDept !== null && formDept !== state.dept) resetForm();

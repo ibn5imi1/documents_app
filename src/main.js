@@ -30,6 +30,7 @@ import cashFlow from "./pages/financial/cashFlow.js";
 import addCurrency from "./pages/settings/currencies.js";
 import addDepartment from "./pages/settings/departments.js";
 import addEntryType from "./pages/settings/entryTypes.js";
+import addFiscalYear from "./pages/settings/fiscalYears.js"; // إضافات ← سنة مالية جديدة
 import monthlyBalances from "./pages/balance/monthlyBalances.js";
 import monthlyTotals from "./pages/balance/monthlyTotals.js";
 import trialAnnualBefore from "./pages/balance/annualBeforeClosing.js";
@@ -69,6 +70,7 @@ const PAGES = [
   trialAnnualAfter,
   addCurrency,
   addDepartment,
+  addFiscalYear,
   addEntryType,
   addPosition,
   addFixedSigners,
@@ -149,13 +151,10 @@ deptSelect.addEventListener("change", () => {
     void content.offsetWidth; // إعادة تشغيل الحركة
     content.classList.add("year-fade");
   }
-  const isAll = state.dept === "all" || !(state.dept in DEPARTMENTS);
   showNotice(
     "تغيير الجهة المستفيدة",
-    isAll
-      ? "أنت الآن تعرض كل الجهات المستفيدة"
-      : "أنت الآن في هذه الجهة المستفيدة",
-    isAll ? "الكل" : DEPARTMENTS[state.dept],
+    "أنت الآن في هذه الجهة المستفيدة",
+    DEPARTMENTS[state.dept] ?? DEPARTMENTS.all,
   );
   // «الأوليات» خاصة بكل قسم: عند اختيار «الكل» نرجع للصفحة الرئيسية
   if (state.dept === "all" && currentPageId === "page-awwaliyat") {

@@ -15,6 +15,8 @@ import { normalize } from "./utils.js";
 const STORE = {
   currencies: "setting-currencies",
   departments: "setting-departments",
+  // اسم «الكل» بعد تعديله (الاسم الافتراضي «الكل»)
+  allName: "setting-dept-all-name",
   entryTypes: "setting-entry-types",
   positions: "setting-positions",
 };
@@ -29,7 +31,7 @@ const cleanName = (text) =>
 // أسماء أساسية لا يجوز تكرارها ولا حذفها
 function reservedNames(kind) {
   if (kind === "currencies") return BUILT_IN_CURRENCIES;
-  if (kind === "departments") return [DEPARTMENTS.all];
+  if (kind === "departments") return [getAllName()];
   if (kind === "entryTypes") return BUILT_IN_ENTRY_TYPES;
   if (kind === "positions") return BUILT_IN_POSITIONS;
   return [];
@@ -59,6 +61,7 @@ export function applySettings() {
   for (const key of Object.keys(DEPARTMENTS)) {
     if (key !== "all") delete DEPARTMENTS[key];
   }
+  DEPARTMENTS.all = getAllName();
   for (const item of getItems("departments")) DEPARTMENTS[item.id] = item.name;
 
   // نوع أصبح أساسياً (مثل «قيد إثبات الإيرادات») وكان مضافاً بيد المستخدم: نحذف النسخة المضافة
@@ -111,6 +114,45 @@ export function addItem(kind, rawName) {
 
   applySettings();
   return { ok: true, item };
+}
+
+/* ================== تعديل اسم الجهة المستفيدة (ومنها «الكل») ================== */
+export const DEFAULT_ALL_NAME = "الكل";
+export const getAllName = () =>
+  cleanName(loadRows(STORE.allName, "all")[0]?.name) || DEFAULT_ALL_NAME;
+
+// id = "all" لتعديل اسم «الكل». البيانات محفوظة برقم الجهة لا باسمها، فلا يتأثر شيء
+export function renameItem(kind, id, rawName) {
+  const name = cleanName(rawName);
+  if (!name) return { ok: false, error: "اكتب الاسم أولاً" };
+
+  const items = getItems(kind);
+  const isAll = kind === "departments" && String(id) === "all";
+  const item = isAll
+    ? { id: "all", name: getAllName() }
+    : items.find((entry) => String(entry.id) === String(id));
+  if (!item) return { ok: false, error: "العنصر غير موجود" };
+
+  const others = [
+    ...items.filter((e) => String(e.id) !== String(id)).map((e) => e.name),
+    ...(kind === "departments"
+      ? isAll
+        ? []
+        : [getAllName()]
+      : reservedNames(kind)),
+  ];
+  if (others.some((existing) => normalize(existing) === normalize(name))) {
+    return { ok: false, error: `«${name}» موجود مسبقاً` };
+  }
+
+  const oldName = item.name;
+  if (isAll) saveRows(STORE.allName, "all", [{ name }]);
+  else {
+    item.name = name;
+    saveRows(STORE[kind], "all", items);
+  }
+  applySettings();
+  return { ok: true, item: { ...item, name }, oldName };
 }
 
 export function removeItem(kind, id) {

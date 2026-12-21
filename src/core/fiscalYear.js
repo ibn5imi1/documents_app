@@ -1,8 +1,8 @@
 import {
   state,
-  DEPARTMENTS,
   CLOSING_TYPES,
   CLOSING_START_TYPES,
+  ACTIVITY_CLOSE_TYPE,
 } from "./state.js";
 import { loadRows, saveRows, visibleScopes } from "./storage.js";
 import { todayISO } from "./dates.js";
@@ -24,11 +24,11 @@ export const yearOf = (date) => String(date ?? "").slice(0, 4);
 const isYear = (y) => /^\d{4}$/.test(y);
 const currentYear = () => String(new Date().getFullYear());
 
-// السنوات التي فيها حركات (كل الجهات المستفيدة)
-function yearsWithMovements() {
+// السنوات التي فيها حركات (في الجهة المستفيدة المختارة فقط)
+export function yearsWithMovements(dept = state.dept) {
   const years = new Set();
   for (const store of DOC_STORES) {
-    for (const scope of Object.keys(DEPARTMENTS)) {
+    for (const scope of visibleScopes(dept)) {
       for (const doc of loadRows(store, scope)) {
         const y = yearOf(doc.date);
         if (isYear(y)) years.add(y);
@@ -47,18 +47,76 @@ export function isYearClosed(year = state.year, dept = state.dept) {
         types.add(doc.type);
     }
   }
-  return CLOSING_TYPES.every((type) => types.has(type));
+  // قيد غلق النشاط الجاري هو آخر خطوة في الغلق (ولا يُضاف إلا بعد ما قبله بالترتيب،
+  // وفي حالة العجز أو الإيراد الصفر قد لا يوجد القيد الختامي أو قيد غلق الإيرادات)
+  return types.has(ACTIVITY_CLOSE_TYPE);
+}
+
+/* ================== السنوات المضافة يدوياً (إضافات ← سنة مالية جديدة) ================== */
+// تُحفظ لكل جهة مستفيدة على حدة، مثل بقية بياناتها
+const ADDED_STORE = "setting-fiscal-years";
+
+export const addedYears = (dept = state.dept) =>
+  loadRows(ADDED_STORE, dept)
+    .map((row) => String(row.year))
+    .filter(isYear);
+
+// إضافة سنة مالية للجهة المختارة. لا تُقبل سنة موجودة مسبقاً في قائمتها
+export function addFiscalYear(rawYear, dept = state.dept) {
+  const year = String(rawYear ?? "")
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .trim();
+  if (!year) return { ok: false, error: "اكتب السنة المالية أولاً" };
+  if (!isYear(year) || Number(year) < 1900 || Number(year) > 2200) {
+    return {
+      ok: false,
+      error: "السنة المالية يجب أن تكون 4 أرقام (مثال: 2027)",
+    };
+  }
+  if (fiscalYears(dept).includes(year)) {
+    return { ok: false, error: `السنة المالية ${year} موجودة مسبقاً` };
+  }
+  const rows = loadRows(ADDED_STORE, dept);
+  rows.push({ year, addedAt: todayISO() });
+  saveRows(ADDED_STORE, dept, rows);
+  refreshFiscalYear();
+  return { ok: true, year };
+}
+
+// حذف سنة مضافة يدوياً: فقط إذا لم يُحفظ فيها أي مستند
+export function removeFiscalYear(year, dept = state.dept) {
+  year = String(year);
+  if (dept === state.dept && year === state.year) {
+    return {
+      ok: false,
+      error: `السنة المالية ${year} مختارة الآن: اختر سنة أخرى من الأعلى ثم احذفها`,
+    };
+  }
+  if (yearsWithMovements(dept).has(year)) {
+    return {
+      ok: false,
+      error: `لا يمكن حذف السنة المالية ${year} لأن فيها مستندات محفوظة`,
+    };
+  }
+  saveRows(
+    ADDED_STORE,
+    dept,
+    loadRows(ADDED_STORE, dept).filter((row) => String(row.year) !== year),
+  );
+  refreshFiscalYear();
+  return { ok: true, year };
 }
 
 // قائمة السنوات (الأحدث أولاً)
-export function fiscalYears() {
-  const years = yearsWithMovements();
+export function fiscalYears(dept = state.dept) {
+  const years = yearsWithMovements(dept);
+  for (const y of addedYears(dept)) years.add(y);
   years.add(currentYear());
   // بعد غلق سنة تظهر السنة التي بعدها حتى يبدأ فيها القيد الافتتاحي
   for (const y of [...years]) {
-    if (isYearClosed(y)) years.add(String(Number(y) + 1));
+    if (isYearClosed(y, dept)) years.add(String(Number(y) + 1));
   }
-  if (isYear(state.year)) years.add(state.year);
+  if (dept === state.dept && isYear(state.year)) years.add(state.year);
   // السنة التي قبل أقدم سنة: لإضافة قيد افتتاحي أو مستندات لسنة سابقة
   // (بعد أول حفظ فيها تصبح سنة بحركات، وتظهر التي قبلها، وهكذا)
   years.add(String(Math.min(...[...years].map(Number)) - 1));

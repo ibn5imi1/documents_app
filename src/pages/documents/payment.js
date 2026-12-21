@@ -378,7 +378,7 @@ function save(andPrint = false) {
   const yearError = dateYearError(date);
   if (yearError) return message("error", yearError);
 
-  // المستند الجديد يُحفظ في القسم المختار حالياً (وإذا كان "الكل" يظهر في كل الأقسام)
+  // المستند الجديد يُحفظ في القسم المختار حالياً (ولا يظهر إلا فيه)
   // والمستند المعدَّل يبقى في قسمه الأصلي
   const scope = isNew ? state.dept : editingScope;
   const docs = loadRows(STORE_KEY, scope);
@@ -515,10 +515,7 @@ $(".btn-new", el).addEventListener("click", () => {
 // تُنفَّذ كلما فُتحت الصفحة أو تغيّر القسم
 function render() {
   refreshAccounts();
-  $(".dept-badge", el).textContent =
-    state.dept === "all"
-      ? "الكل: يظهر المستند في جميع الجهات المستفيدة"
-      : DEPARTMENTS[state.dept];
+  $(".dept-badge", el).textContent = DEPARTMENTS[state.dept];
 
   // المستندات لكل قسم: عند تغيير القسم نبدأ مستنداً جديداً حتى لا يُحفظ في القسم الخطأ
   if (formDept !== null && formDept !== state.dept) resetForm();
