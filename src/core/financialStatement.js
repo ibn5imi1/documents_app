@@ -304,6 +304,7 @@ export function statementFromRows(
     yearsInTwoRows = false,
     values = () => [0, 0],
     notes = [],
+    years = null, // [السنة الحالية, السنة السابقة] تُكتب في عناوين الأعمدة
   } = {},
 ) {
   const cols = withNo ? 5 : 4;
@@ -317,12 +318,17 @@ export function statementFromRows(
           ? { cls: "fs-head", bold: true, fill: HEAD_FILL }
           : {};
     const [cur, prev] = kind === "h" ? ["", ""] : values(row);
+    // القيمة رقم، أو { v, cls } (مثل fs-diff لإبراز الفرق)
+    const valueCell = (x) => {
+      const obj = x !== null && typeof x === "object" ? x : { v: x };
+      return { ...style, ...obj, cls: `${style.cls ?? ""} ${obj.cls ?? ""}`.trim() };
+    };
     return [
       ...(withNo ? [{ v: no, ...style }] : []),
       { v: code, ...style },
       { v: name, ...style, align: "right", cls: `${style.cls ?? ""} fs-name` },
-      { v: cur, ...style },
-      { v: prev, ...style },
+      valueCell(cur),
+      valueCell(prev),
     ];
   });
 
@@ -331,16 +337,15 @@ export function statementFromRows(
     { v: "رقم الدليل\nالمحاسبي" },
     { v: nameHeader },
   ];
+  const [curLabel, prevLabel] = years
+    ? [`السنة الحالية ${years[0]}`, `السنة السابقة ${years[1]}`]
+    : ["السنة الحالية", "السنة السابقة"];
   const head = yearsInTwoRows
     ? [
-        [
-          ...first.map((c) => ({ ...c, rowSpan: 2 })),
-          "السنة الحالية",
-          "السنة السابقة",
-        ],
+        [...first.map((c) => ({ ...c, rowSpan: 2 })), curLabel, prevLabel],
         ["دينار", "دينار"],
       ]
-    : [[...first, "السنة الحالية\nدينار", "السنة السابقة\nدينار"]];
+    : [[...first, `${curLabel}\nدينار`, `${prevLabel}\nدينار`]];
 
   return {
     notes,
@@ -374,11 +379,14 @@ export function gridStatement({
         : kind.startsWith("h")
           ? { cls: "fs-head", bold: true, fill: HEAD_FILL }
           : {};
-    return cells.map((v, i) =>
-      i === nameCol
-        ? { v, ...style, align: "right", cls: `${style.cls ?? ""} fs-name` }
-        : { v, ...style },
-    );
+    return cells.map((x, i) => {
+      // الخلية: نص أو رقم، أو { v, cls }
+      const obj = x !== null && typeof x === "object" ? x : { v: x };
+      const cls = `${style.cls ?? ""} ${obj.cls ?? ""}`.trim();
+      return i === nameCol
+        ? { ...style, ...obj, align: "right", cls: `${cls} fs-name` }
+        : { ...style, ...obj, cls };
+    });
   });
   return { title, notes, head, body, widths };
 }
