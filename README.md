@@ -14,13 +14,14 @@ It runs as a desktop application (Electron) or in a browser. It works offline, a
 
 1. [Features](#en-features)
 2. [Download and first login](#en-install)
-3. [User guide](#en-guide)
-4. [Accounting rules](#en-rules)
-5. [Data, backup and security](#en-data)
-6. [Running from source](#en-dev)
-7. [Project structure](#en-structure)
-8. [Local API](#en-api)
-9. [Known limits](#en-limits)
+3. [Trial and activation](#en-license)
+4. [User guide](#en-guide)
+5. [Accounting rules](#en-rules)
+6. [Data, backup and security](#en-data)
+7. [Running from source](#en-dev)
+8. [Project structure](#en-structure)
+9. [Local API](#en-api)
+10. [Known limits](#en-limits)
 
 <a id="en-features"></a>
 
@@ -55,6 +56,24 @@ It runs as a desktop application (Electron) or in a browser. It works offline, a
 > Change the password from **الإعدادات** (Settings) right after the first login.
 
 The code on the `master` branch may be newer than the latest release.
+
+<a id="en-license"></a>
+
+### Trial and activation
+
+The desktop application is free to try for **14 days**. After that it needs an activation key, which is a one-time payment and lasts a lifetime.
+
+- The trial starts by itself the first time the application opens. No registration is needed.
+- During the trial, the title bar shows the days left. Click it to activate at any time.
+- When the trial ends, the activation screen opens instead of the application. Your data is kept and appears as it was once you activate.
+
+**To activate:**
+
+1. Open the activation screen and press **نسخ** to copy the device number (**رقم الجهاز**).
+2. Send it to the developer using the contact shown on the same screen.
+3. Paste the key you receive into **مفتاح التفعيل** and press **تفعيل**.
+
+Each key works on one device only. Activation does not need the internet. If the device is replaced or Windows is reinstalled, the device number may change and a new key is needed.
 
 <a id="en-guide"></a>
 
@@ -107,7 +126,13 @@ There is one search page for each voucher type. Search by period, or by a value 
 | قائمة التغيرات في حقوق الملكية | Changes in equity |
 | كشف التدفق النقدي | Cash flow, direct method |
 
-The figures are calculated from the saved payment vouchers and journal entries.
+All six statements are calculated from the saved payment vouchers and journal entries, for the selected beneficiary and fiscal year. They can be printed and exported to Excel.
+
+- **Balance sheet:** balances at the end of the year. If the year is not closed yet, its result so far is included in equity so that both sides match.
+- **Current operations:** movement of the year before the closing entries. Income tax comes from the tax entry, or is estimated at 15% if it has not been recorded.
+- **By function:** expenses are grouped by cost centers starting with 5, 6, 7 or 8. An expense with no such center is counted as administrative (8).
+- **Changes in equity:** opening balance, the year's changes and closing balance.
+- **Cash flow:** actual movement of the cash account (134) and its sub-accounts.
 
 #### إضافات (Additions)
 
@@ -180,6 +205,7 @@ In the first two cases, `db.json` holds the records, `db.backup.json` holds the 
 - **Encryption:** backups use AES-256-GCM. Set your own backup password if the file contains sensitive data or will leave your device. A lost backup password cannot be recovered.
 - **Forgotten login password:** use **نسيت كلمة المرور؟** on the login screen. It saves a backup first, then resets the login to `admin` / `admin` without touching your data.
 - **Network:** the local server listens on `127.0.0.1` only, so other devices on the network cannot reach it.
+- **License:** activation is checked on the device itself. Your records are not sent anywhere.
 - **Login:** the password is stored as a salted hash. The login protects the interface; `db.json` itself is not encrypted, so protect the computer with its own user account.
 
 <a id="en-dev"></a>
@@ -196,25 +222,20 @@ cd documents_app
 npm install
 ```
 
-Run as a desktop application:
+Then run it as a desktop application:
 
 ```bash
 npm run app
 ```
 
-Or run in the browser, then open <http://localhost:3000>:
-
-```bash
-npm run build:web
-npm start
-```
+`npm run app` and `npm run build` need the file `electron/licenseConfig.js`, which holds the public license key and the contact text. The developer generates it. `npm run build` stops with a message if the file is missing or invalid.
 
 | Command | Purpose |
 | --- | --- |
 | `npm run app` | Build the interface and open it in Electron |
-| `npm run build` | Build the installer into `release/` |
+| `npm run build` | Check the license configuration, then build the installer into `release/` |
 | `npm run build:web` | Build the interface only, into `dist/` |
-| `npm start` | Run the local server on port 3000 |
+| `npm start` | Run the local server on port 3000 (run `build:web` first) |
 | `npm run dev` | Development mode. Needs `npm install -D concurrently` once |
 | `npm run deploy` | Publish `dist/` to the `gh-pages` branch |
 
@@ -228,7 +249,8 @@ npm start
 
 ```text
 documents_app/
-├── electron/          Desktop window, file saving, PDF printing
+├── electron/          Desktop window, trial and activation, file saving, PDF printing
+├── scripts/           License check before building
 ├── server/            Local server and JSON data store
 ├── src/
 │   ├── main.js        Login, navigation, page registration
@@ -268,10 +290,15 @@ The server accepts requests from the same device only.
 
 ### Known limits
 
+- An activation key belongs to one device and cannot be moved to another.
 - There is one login account. There are no separate users or permissions.
 - Currencies are recorded on vouchers but not converted. Registers, trial balances and statements add amounts as entered, so use one currency per beneficiary and year if you need accurate totals.
 - The interface is in Arabic only.
 - The website version keeps data in one browser. Clearing the browser's data deletes it, so save backups regularly.
+
+### License
+
+DOCS FLOW is paid software with a 14-day free trial. This repository does not include an open-source license.
 
 ### Author
 
@@ -295,13 +322,14 @@ To report a problem or suggest a feature, open an [issue](https://github.com/ibn
 
 1. [المميزات](#ar-features)
 2. [التحميل وأول دخول](#ar-install)
-3. [دليل الاستخدام](#ar-guide)
-4. [القواعد المحاسبية](#ar-rules)
-5. [البيانات والنسخ الاحتياطي والأمان](#ar-data)
-6. [التشغيل من الكود](#ar-dev)
-7. [هيكل المشروع](#ar-structure)
-8. [الواجهة البرمجية المحلية](#ar-api)
-9. [حدود معروفة](#ar-limits)
+3. [التجربة والتفعيل](#ar-license)
+4. [دليل الاستخدام](#ar-guide)
+5. [القواعد المحاسبية](#ar-rules)
+6. [البيانات والنسخ الاحتياطي والأمان](#ar-data)
+7. [التشغيل من الكود](#ar-dev)
+8. [هيكل المشروع](#ar-structure)
+9. [الواجهة البرمجية المحلية](#ar-api)
+10. [حدود معروفة](#ar-limits)
 
 <a id="ar-features"></a>
 
@@ -336,6 +364,24 @@ To report a problem or suggest a feature, open an [issue](https://github.com/ibn
 > غيّر كلمة المرور من **الإعدادات** بعد أول دخول مباشرة.
 
 قد يكون الكود في فرع `master` أحدث من آخر إصدار منشور.
+
+<a id="ar-license"></a>
+
+### التجربة والتفعيل
+
+برنامج سطح المكتب مجاني للتجربة لمدة **14 يوماً**. بعدها يحتاج إلى مفتاح تفعيل، وهو دفعة واحدة مدى الحياة.
+
+- تبدأ التجربة تلقائياً عند فتح البرنامج أول مرة، ولا تحتاج إلى تسجيل.
+- أثناء التجربة يعرض شريط العنوان الأيام الباقية. اضغط عليه للتفعيل في أي وقت.
+- عند انتهاء التجربة تظهر شاشة التفعيل بدل البرنامج. تبقى بياناتك محفوظة، وتظهر كما هي بعد التفعيل.
+
+**طريقة التفعيل:**
+
+1. افتح شاشة التفعيل واضغط **نسخ** لنسخ **رقم الجهاز**.
+2. أرسله إلى المطوّر عن طريق وسيلة التواصل الظاهرة في الشاشة نفسها.
+3. الصق المفتاح الذي يصلك في خانة **مفتاح التفعيل** واضغط **تفعيل**.
+
+كل مفتاح يعمل على جهاز واحد فقط، والتفعيل لا يحتاج إلى إنترنت. إذا استُبدل الجهاز أو أُعيد تثبيت ويندوز فقد يتغير رقم الجهاز، ويلزم عندها مفتاح جديد.
 
 <a id="ar-guide"></a>
 
@@ -386,7 +432,13 @@ To report a problem or suggest a feature, open an [issue](https://github.com/ibn
 | قائمة التغيرات في حقوق الملكية | حركة حقوق الملكية خلال السنة |
 | كشف التدفق النقدي | حركة النقد بالطريقة المباشرة |
 
-تُحسب الأرقام من مستندات الصرف ومستندات القيد المحفوظة.
+تُحسب القوائم الست كلها من مستندات الصرف ومستندات القيد المحفوظة، للجهة المستفيدة والسنة المالية المختارتين، ويمكن طباعتها وتصديرها إلى Excel.
+
+- **الميزانية العمومية:** أرصدة آخر السنة. إذا لم تُغلق السنة بعد، تدخل نتيجتها الحالية في حقوق الملكية حتى يتطابق الطرفان.
+- **العمليات الجارية:** حركة السنة قبل قيود الغلق. تؤخذ ضريبة الدخل من القيد الختامي، أو تُقدَّر بنسبة 15% إذا لم تُسجَّل.
+- **حسب الوظيفة:** تُجمع المصروفات حسب مراكز التكلفة التي تبدأ بـ 5 أو 6 أو 7 أو 8. المصروف الذي ليس له مركز منها يُحسب ضمن الإدارية (8).
+- **التغيرات في حقوق الملكية:** رصيد أول السنة، ثم تغيرات السنة، ثم رصيد آخرها.
+- **التدفق النقدي:** الحركة الفعلية لحساب النقود (134) وحساباته التابعة.
 
 #### إضافات
 
@@ -459,6 +511,7 @@ To report a problem or suggest a feature, open an [issue](https://github.com/ibn
 - **التشفير:** النسخ مشفّرة بطريقة AES-256-GCM. ضع كلمة سر خاصة بالنسخة إذا كانت فيها بيانات حساسة أو ستخرج من جهازك. ولا يمكن استرجاع كلمة سر النسخة إذا ضاعت.
 - **نسيان كلمة مرور الدخول:** اضغط **نسيت كلمة المرور؟** في شاشة الدخول. يحفظ البرنامج نسخة احتياطية أولاً، ثم يعيد الدخول إلى `admin` / `admin` دون تغيير بياناتك.
 - **الشبكة:** الخادم المحلي يعمل على `127.0.0.1` فقط، فلا تصل إليه الأجهزة الأخرى في الشبكة.
+- **الترخيص:** يتم التحقق من التفعيل على الجهاز نفسه، ولا تُرسل سجلاتك إلى أي مكان.
 - **الدخول:** تُحفظ كلمة المرور كبصمة (hash) مع قيمة عشوائية (salt). الدخول يحمي الواجهة فقط، أما الملف `db.json` نفسه فغير مشفّر، لذلك احمِ الجهاز بحساب ويندوز خاص بك.
 
 <a id="ar-dev"></a>
@@ -479,7 +532,7 @@ npm install
 
 </div>
 
-للتشغيل كبرنامج سطح مكتب:
+ثم شغّله كبرنامج سطح مكتب:
 
 <div dir="ltr">
 
@@ -489,23 +542,14 @@ npm run app
 
 </div>
 
-أو للتشغيل في المتصفح، ثم افتح <http://localhost:3000>:
-
-<div dir="ltr">
-
-```bash
-npm run build:web
-npm start
-```
-
-</div>
+يحتاج الأمران `npm run app` و`npm run build` إلى الملف `electron/licenseConfig.js`، وفيه المفتاح العام للترخيص وطريقة التواصل. المطوّر هو من يولّد هذا الملف. ويتوقف `npm run build` برسالة إذا كان الملف ناقصاً أو غير صالح.
 
 | الأمر | الوظيفة |
 | --- | --- |
 | `npm run app` | بناء الواجهة وفتحها في Electron |
-| `npm run build` | إنشاء ملف التثبيت في مجلد <span dir="ltr">`release/`</span> |
+| `npm run build` | فحص إعداد الترخيص، ثم إنشاء ملف التثبيت في مجلد <span dir="ltr">`release/`</span> |
 | `npm run build:web` | بناء الواجهة فقط في مجلد <span dir="ltr">`dist/`</span> |
-| `npm start` | تشغيل الخادم المحلي على المنفذ 3000 |
+| `npm start` | تشغيل الخادم المحلي على المنفذ 3000 (بعد `build:web`) |
 | `npm run dev` | وضع التطوير. يحتاج تنفيذ `npm install -D concurrently` مرة واحدة |
 | `npm run deploy` | نشر <span dir="ltr">`dist/`</span> إلى فرع `gh-pages` |
 
@@ -519,7 +563,8 @@ npm start
 
 | المسار | المحتوى |
 | --- | --- |
-| <span dir="ltr">`electron/`</span> | نافذة البرنامج وحفظ الملفات والطباعة إلى PDF |
+| <span dir="ltr">`electron/`</span> | نافذة البرنامج، والتجربة والتفعيل، وحفظ الملفات، والطباعة إلى PDF |
+| <span dir="ltr">`scripts/`</span> | فحص الترخيص قبل البناء |
 | <span dir="ltr">`server/`</span> | الخادم المحلي وملف البيانات |
 | `src/main.js` | الدخول والتنقل وتسجيل الصفحات |
 | <span dir="ltr">`src/core/`</span> | المنطق المشترك: التخزين والسنة المالية والطباعة وExcel والنسخ الاحتياطي |
@@ -554,10 +599,15 @@ npm start
 
 ### حدود معروفة
 
+- مفتاح التفعيل خاص بجهاز واحد ولا يُنقل إلى جهاز آخر.
 - يوجد حساب دخول واحد، ولا يوجد تعدد مستخدمين أو صلاحيات.
 - تُسجَّل العملة على المستند دون تحويل. السجلات والموازين والقوائم تجمع المبالغ كما أُدخلت، لذلك استعمل عملة واحدة لكل جهة وسنة إذا أردت مجاميع دقيقة.
 - الواجهة بالعربية فقط.
 - نسخة الموقع تحفظ البيانات في متصفح واحد، ومسح بيانات المتصفح يحذفها، فاحفظ نسخاً احتياطية باستمرار.
+
+### الترخيص
+
+DOCS FLOW برنامج مدفوع مع تجربة مجانية 14 يوماً. لا يتضمن هذا المستودع رخصة مفتوحة المصدر.
 
 ### المطوّر
 
