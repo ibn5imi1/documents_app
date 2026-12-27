@@ -7,14 +7,19 @@ import {
   ipcMain,
   dialog,
   clipboard,
+  net,
 } from "electron";
 import path from "node:path";
 import { writeFile, mkdir, copyFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createLicense, defaultStores, readMachineId } from "./license.js";
-import { LICENSE_PUBLIC_KEY, LICENSE_CONTACT } from "./licenseConfig.js";
+import * as licenseConfig from "./licenseConfig.js";
+import { CONTACT } from "./contact.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const { LICENSE_PUBLIC_KEY, LICENSE_REVOKE_URLS = [] } = licenseConfig;
+const MINUTE = 60 * 1000;
 
 const PORT = 3000;
 const URL = `http://127.0.0.1:${PORT}`;
@@ -72,17 +77,70 @@ if (!app.requestSingleInstanceLock()) {
     win.on("enter-full-screen", sendState);
     win.on("leave-full-screen", sendState);
 
-    // انتهت التجربة ولا يوجد مفتاح: تظهر شاشة التفعيل ولا يعمل الخادم أصلاً
+    // انتهت التجربة أو أُلغي الترخيص: تظهر شاشة التفعيل ولا يعمل الخادم أصلاً
     if (status.allowed) await openProgram();
     else await win.loadFile(path.join(__dirname, "activation.html"));
 
-    // نسجّل الوقت كل ساعة حتى لا يفيد إرجاع تاريخ الجهاز للخلف
-    setInterval(() => license?.check().catch(() => { }), 60 * 60 * 1000);
+    // عند الفتح ثم كل ساعة: نسجّل الوقت (حتى لا يفيد إرجاع تاريخ الجهاز للخلف)
+    // ونقرأ قائمة التراخيص الملغاة إذا كان الجهاز متصلاً بالإنترنت
+    checkOnline(true);
+    setInterval(() => checkOnline(false), 60 * MINUTE);
+    // إذا كان مقفلاً نتحقق كل دقيقتين، حتى يُفتح وحده بعد إعادة التفعيل
+    setInterval(() => {
+      if (!opened) checkOnline(false);
+    }, 2 * MINUTE);
   });
 
-  async function openProgram() {
-    await import("../server/server.js");
-    await loadWhenReady(win);
+  let opened = null; // حتى لا يُفتح البرنامج مرتين
+  function openProgram() {
+    opened ??= import("../server/server.js").then(() => loadWhenReady(win));
+    return opened;
+  }
+
+  let locking = false;
+  async function checkOnline(atStart) {
+    if (!license || locking) return null;
+    try {
+      await license.check();
+      const status = await license.sync();
+      // كان مقفلاً وأعاد صاحب البرنامج تفعيله
+      if (status.allowed && !opened) await openProgram();
+      if (!status.revoked || !opened) return status;
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+    // أُلغي الترخيص والبرنامج مفتوح: إعادة التشغيل توقف الخادم وتظهر شاشة التفعيل
+    locking = true;
+    const lock = () => {
+      app.relaunch();
+      app.exit(0);
+    };
+    if (atStart) {
+      lock();
+      return null;
+    }
+    // أثناء العمل نعطي المستخدم وقتاً ليحفظ المستند المفتوح
+    setTimeout(lock, 5 * MINUTE);
+    dialog.showMessageBox(win, {
+      type: "warning",
+      title: "DOCS FLOW",
+      message: "أُلغي ترخيص البرنامج على هذا الجهاز",
+      detail:
+        "احفظ عملك الآن، سيُقفل البرنامج بعد 5 دقائق. بياناتك تبقى محفوظة.",
+      buttons: ["حسناً"],
+    });
+    return null;
+  }
+
+  // net.fetch يستعمل إعدادات الإنترنت في ويندوز (ومنها البروكسي)
+  async function fetchText(url) {
+    const res = await net.fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.text();
   }
 
   // ===== الترخيص =====
@@ -95,15 +153,20 @@ if (!app.requestSingleInstanceLock()) {
         publicKey: LICENSE_PUBLIC_KEY,
         stores: defaultStores(app.getPath("userData"), app.getPath("home")),
         machineId: await readMachineId(),
+        revokeUrls: LICENSE_REVOKE_URLS,
+        fetchText,
       });
-      return { ...(await license.check()), contact: LICENSE_CONTACT };
+      return { ...(await license.check()), contact: CONTACT };
     } catch (error) {
       console.error(error);
-      return { allowed: false, error: true, contact: LICENSE_CONTACT };
+      return { allowed: false, error: true, contact: CONTACT };
     }
   }
 
   ipcMain.handle("license-status", licenseStatus);
+
+  // زر «تحقق الآن» في شاشة القفل: يفتح البرنامج إذا أُعيد تفعيله
+  ipcMain.handle("license-refresh", () => checkOnline(false));
 
   ipcMain.handle("license-copy-device", async () => {
     clipboard.writeText((await licenseStatus()).deviceId ?? "");
@@ -132,7 +195,7 @@ if (!app.requestSingleInstanceLock()) {
       parent: win,
       modal: true,
       width: 620,
-      height: 640,
+      height: 700,
       resizable: false,
       frame: false,
       backgroundColor: "#f3f5f8",

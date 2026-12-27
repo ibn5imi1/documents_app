@@ -1,11 +1,18 @@
 // الترخيص: تجربة مجانية 14 يوماً تبدأ تلقائياً، ثم مفتاح تفعيل مدى الحياة لكل جهاز.
-// كل شيء يعمل بدون إنترنت. القرار هنا (وليس في الواجهة) حتى لا يمكن تجاوزه من الصفحة.
+// كل شيء يعمل بدون إنترنت. وعند توفره نقرأ قائمة التراخيص الملغاة، فإذا كان هذا الجهاز
+// فيها يُقفل البرنامج ويبقى مقفلاً حتى بدون إنترنت، إلى أن يعيد صاحبه التفعيل. القرار هنا (وليس في الواجهة) حتى لا يمكن تجاوزه من الصفحة.
 import { createHmac } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { clean, group, makeDeviceId, verifyKey } from "./licenseCodes.js";
+import {
+    clean,
+    group,
+    makeDeviceId,
+    readRevokedList,
+    verifyKey,
+} from "./licenseCodes.js";
 
 export const TRIAL_DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
@@ -103,11 +110,15 @@ function unpack(text, deviceId) {
 }
 
 /* ================== الترخيص ================== */
-// record: { start: بداية التجربة، seen: آخر وقت شوهد، key: مفتاح التفعيل }
+// record: { start: بداية التجربة، seen: آخر وقت شوهد، key: مفتاح التفعيل،
+//           listIssued: وقت إصدار آخر قائمة إلغاء قرأناها، revoked: هل هذا الجهاز فيها }
+// fetchText(url): يقرأ نص رابط من الإنترنت، ويرمي خطأ إذا تعذّر ذلك
 export async function createLicense({
     publicKey,
     stores,
     machineId,
+    revokeUrls = [],
+    fetchText,
     now = Date.now,
 }) {
     const deviceId = makeDeviceId(machineId);
@@ -124,11 +135,17 @@ export async function createLicense({
                 }),
             )
         ).filter(Boolean);
+        const latest = found.reduce(
+            (a, b) => ((b.listIssued ?? 0) > (a.listIssued ?? 0) ? b : a),
+            {},
+        );
         // أقدم بداية وأحدث وقت: حذف بعض النسخ أو إرجاع تاريخ الجهاز لا يفيد
         return {
             start: Math.min(now(), ...found.map((r) => r.start)),
             seen: Math.max(now(), ...found.map((r) => r.seen)),
             key: found.find((r) => verifyKey(r.key, deviceId, publicKey))?.key ?? "",
+            listIssued: latest.listIssued ?? 0,
+            revoked: latest.revoked ?? false,
         };
     }
 
@@ -141,10 +158,12 @@ export async function createLicense({
     }
 
     function describe(record) {
-        const licensed = Boolean(record.key);
+        const { revoked } = record;
+        const licensed = Boolean(record.key) && !revoked;
         const left = record.start + TRIAL_DAYS * DAY - record.seen;
         const daysLeft = Math.max(0, Math.ceil(left / DAY));
-        return { deviceId, licensed, daysLeft, allowed: licensed || daysLeft > 0 };
+        const allowed = !revoked && (licensed || daysLeft > 0);
+        return { deviceId, licensed, revoked, daysLeft, allowed };
     }
 
     // يقرأ الحالة ويحدّث «آخر وقت شوهد» في كل الأماكن
@@ -154,8 +173,35 @@ export async function createLicense({
         return describe(record);
     }
 
+    // يقرأ قائمة الإلغاء من كل الروابط ويعتمد أحدثها، لأن GitHub قد يعيد من أحدها
+    // نسخة قديمة لعدة دقائق بعد التغيير. بدون إنترنت تبقى الحالة كما كانت
+    async function sync() {
+        const lists = await Promise.all(
+            revokeUrls.map(async (url) => {
+                try {
+                    return readRevokedList(await fetchText(url), publicKey);
+                } catch {
+                    return null; // لا يوجد اتصال بهذا الرابط
+                }
+            }),
+        );
+        const record = await load();
+        const list = lists
+            .filter(Boolean)
+            .reduce((a, b) => (a && a.issued >= b.issued ? a : b), null);
+        // قائمة أقدم من التي عندنا لا تُعتمد
+        if (list && list.issued >= record.listIssued) {
+            record.listIssued = list.issued;
+            record.revoked = list.revoked.includes(clean(deviceId));
+            await save(record);
+        }
+        return { ...describe(record), online: Boolean(list) };
+    }
+
     async function activate(key) {
         if (!verifyKey(key, deviceId, publicKey)) return { ok: false };
+        // مفتاح أُلغي سابقاً لا يعمل من جديد
+        if ((await sync()).revoked) return { ok: false, error: "revoked" };
         const record = { ...(await load()), key: group(clean(key), 5) };
         if (!(await save(record))) return { ok: false, error: "save" };
         return { ok: true, status: describe(record) };
@@ -168,5 +214,9 @@ export async function createLicense({
             (...args) =>
                 (queue = queue.catch(() => { }).then(() => task(...args)));
 
-    return { check: inOrder(check), activate: inOrder(activate) };
+    return {
+        check: inOrder(check),
+        sync: inOrder(sync),
+        activate: inOrder(activate),
+    };
 }

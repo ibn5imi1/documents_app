@@ -61,7 +61,7 @@
       }
       .logo {
         display: block;
-        height: 72px;
+        height: 56px;
         margin: 0 auto 8px;
       }
       h1 {
@@ -101,7 +101,7 @@
         font-size: 17px;
       }
       textarea {
-        height: 104px;
+        height: 80px;
         resize: none;
       }
       button {
@@ -115,7 +115,10 @@
         white-space: nowrap;
         cursor: pointer;
       }
-      #activate {
+      [hidden] {
+        display: none !important;
+      }
+      .main {
         width: 100%;
         margin-top: 12px;
         background: #1f4e79;
@@ -138,9 +141,17 @@
         color: #1e7e45;
       }
       #contact {
-        margin: 0;
+        margin: 12px 0 0;
+        padding: 12px 16px;
+        border-radius: 8px;
+        background: #e6edf4;
         text-align: center;
-        white-space: pre-line;
+      }
+      #contact p {
+        margin: 0;
+      }
+      #contact bdi {
+        font-weight: 600;
         user-select: text;
       }
     </style>
@@ -162,12 +173,21 @@
           <output id="device"></output>
           <button type="button" id="copy">نسخ</button>
         </div>
-        <label for="key">مفتاح التفعيل</label>
-        <textarea id="key" spellcheck="false" autocomplete="off"></textarea>
-        <button type="submit" id="activate">تفعيل</button>
+        <div id="keyPart">
+          <label for="key">مفتاح التفعيل</label>
+          <textarea id="key" spellcheck="false" autocomplete="off"></textarea>
+          <button type="submit" id="activate" class="main">تفعيل</button>
+        </div>
+        <button type="button" id="refresh" class="main" hidden>
+          تحقق من إعادة التفعيل الآن
+        </button>
       </form>
       <p id="message" role="status"></p>
-      <p id="contact"></p>
+      <div id="contact">
+        <p>للحصول على مفتاح التفعيل</p>
+        <p>الهاتف وواتساب: <bdi id="phone"></bdi></p>
+        <p>البريد: <bdi id="email"></bdi></p>
+      </div>
     </main>
     <script src="activation.js"></script>
   </body>
