@@ -81,11 +81,12 @@
   padding: 8px 10px;
 }
 
+/* المدين والدائن: يتسعان إلى 999,999,999,999 */
 .lines-table th.c-debit,
 .lines-table td.c-debit,
 .lines-table th.c-credit,
 .lines-table td.c-credit {
-  width: 170px;
+  width: 200px;
   text-align: right;
 }
 
