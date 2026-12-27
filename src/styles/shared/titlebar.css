@@ -13,12 +13,14 @@ html.has-titlebar {
   left: 0;
   right: 0;
   height: var(--titlebar-h);
-  z-index: 2147483000; /* فوق كل شيء حتى تبقى الأزرار متاحة دائماً */
+  z-index: 2147483000;
+  /* فوق كل شيء حتى تبقى الأزرار متاحة دائماً */
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   background: var(--primary-dark);
   color: #fff;
+  -webkit-user-select: none;
   user-select: none;
   /* الضغط والسحب على الشريط يحرّك النافذة، والنقر المزدوج يكبّرها */
   -webkit-app-region: drag;
@@ -47,6 +49,29 @@ html.has-titlebar {
   letter-spacing: 0.4px;
   opacity: 0.9;
   white-space: nowrap;
+}
+
+/* الأيام الباقية من التجربة المجانية (الضغط عليه يفتح نافذة التفعيل) */
+.tb-trial {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffd76a;
+  color: #3d2e00;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.tb-trial[hidden] {
+  display: none;
+}
+
+.tb-trial:hover {
+  background: #ffe08c;
 }
 
 /* أزرار النافذة: ثلاثة أزرار عريضة بأيقونات رفيعة مثل كروم */

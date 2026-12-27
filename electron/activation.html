@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'"
+    />
+    <title>DOCS FLOW</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: #f3f5f8;
+        color: #1f2d3a;
+        font:
+          15px/1.7 "Segoe UI",
+          Tahoma,
+          Arial,
+          sans-serif;
+      }
+      .bar {
+        height: 34px;
+        flex: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: stretch;
+        background: #163a5a;
+        color: #fff;
+        font-size: 12.5px;
+        font-weight: 600;
+        user-select: none;
+        -webkit-app-region: drag;
+      }
+      .bar span {
+        padding: 6px 12px;
+        line-height: 22px;
+      }
+      .bar button {
+        width: 46px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: #fff;
+        font-size: 15px;
+        -webkit-app-region: no-drag;
+      }
+      .bar button:hover {
+        background: #e81123;
+      }
+      main {
+        width: min(520px, calc(100% - 32px));
+        margin: auto;
+        padding: 24px 0;
+      }
+      .logo {
+        display: block;
+        height: 72px;
+        margin: 0 auto 8px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        text-align: center;
+      }
+      #lead {
+        margin: 0 0 20px;
+        text-align: center;
+        color: #51616f;
+      }
+      label {
+        display: block;
+        margin: 16px 0 6px;
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row output,
+      textarea {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid #c3ced8;
+        border-radius: 8px;
+        background: #fff;
+        font:
+          15px/1.6 Consolas,
+          monospace;
+        direction: ltr;
+        text-align: left;
+        user-select: text;
+      }
+      .row output {
+        font-size: 17px;
+      }
+      textarea {
+        height: 104px;
+        resize: none;
+      }
+      button {
+        padding: 9px 18px;
+        border: 1px solid #1f4e79;
+        border-radius: 8px;
+        background: #fff;
+        color: #1f4e79;
+        font: inherit;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      #activate {
+        width: 100%;
+        margin-top: 12px;
+        background: #1f4e79;
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      :focus-visible {
+        outline: 2px solid #4a90d0;
+        outline-offset: 2px;
+      }
+      #message {
+        min-height: 26px;
+        margin: 10px 0 0;
+        text-align: center;
+        color: #c0392b;
+      }
+      #message.ok {
+        color: #1e7e45;
+      }
+      #contact {
+        margin: 0;
+        text-align: center;
+        white-space: pre-line;
+        user-select: text;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <span>DOCS FLOW</span>
+      <button type="button" id="close" title="إغلاق" aria-label="إغلاق">
+        ✕
+      </button>
+    </div>
+    <main>
+      <img class="logo" src="../src/assets/logo.png" alt="" />
+      <h1 id="title">تفعيل البرنامج</h1>
+      <p id="lead"></p>
+      <form id="form">
+        <label for="device">رقم الجهاز (أرسله إلينا للحصول على المفتاح)</label>
+        <div class="row">
+          <output id="device"></output>
+          <button type="button" id="copy">نسخ</button>
+        </div>
+        <label for="key">مفتاح التفعيل</label>
+        <textarea id="key" spellcheck="false" autocomplete="off"></textarea>
+        <button type="submit" id="activate">تفعيل</button>
+      </form>
+      <p id="message" role="status"></p>
+      <p id="contact"></p>
+    </main>
+    <script src="activation.js"></script>
+  </body>
+</html>

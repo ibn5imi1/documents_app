@@ -17,6 +17,15 @@ contextBridge.exposeInMainWorld("desktopApp", {
   saveAttachment: (id, fileName) =>
     ipcRenderer.invoke("save-attachment", { id, fileName }),
 
+  // الترخيص: الحالة (تجربة / مفعّل)، والتفعيل بمفتاح
+  license: {
+    status: () => ipcRenderer.invoke("license-status"),
+    activate: (key) => ipcRenderer.invoke("license-activate", key),
+    copyDeviceId: () => ipcRenderer.invoke("license-copy-device"),
+    openActivation: () => ipcRenderer.send("license-open"),
+    onActivated: (cb) => ipcRenderer.on("license-activated", () => cb()),
+  },
+
   // التحكم بالنافذة من شريط العنوان المخصص
   window: {
     minimize: () => ipcRenderer.send("window-control", "minimize"),

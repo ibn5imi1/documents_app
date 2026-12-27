@@ -1,9 +1,18 @@
 // نقطة تشغيل تطبيق Electron
 // تشغّل الخادم المحلي (server/server.js) ثم تفتح نافذة البرنامج عليه
-import { app, BrowserWindow, shell, ipcMain, dialog } from "electron";
+import {
+  app,
+  BrowserWindow,
+  shell,
+  ipcMain,
+  dialog,
+  clipboard,
+} from "electron";
 import path from "node:path";
 import { writeFile, mkdir, copyFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { createLicense, defaultStores, readMachineId } from "./license.js";
+import { LICENSE_PUBLIC_KEY, LICENSE_CONTACT } from "./licenseConfig.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -15,6 +24,8 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   let win = null;
+  let activationWin = null; // نافذة التفعيل أثناء التجربة
+  let license = null;
 
   app.on("second-instance", () => {
     if (win) {
@@ -26,7 +37,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     // البيانات تُحفظ في مجلد المستخدم، لأن ملفات البرنامج المثبَّت للقراءة فقط
     process.env.DOCS_DATA_DIR = path.join(app.getPath("userData"), "data");
-    await import("../server/server.js");
+    const status = await licenseStatus();
 
     win = new BrowserWindow({
       width: 1280,
@@ -61,7 +72,77 @@ if (!app.requestSingleInstanceLock()) {
     win.on("enter-full-screen", sendState);
     win.on("leave-full-screen", sendState);
 
+    // انتهت التجربة ولا يوجد مفتاح: تظهر شاشة التفعيل ولا يعمل الخادم أصلاً
+    if (status.allowed) await openProgram();
+    else await win.loadFile(path.join(__dirname, "activation.html"));
+
+    // نسجّل الوقت كل ساعة حتى لا يفيد إرجاع تاريخ الجهاز للخلف
+    setInterval(() => license?.check().catch(() => { }), 60 * 60 * 1000);
+  });
+
+  async function openProgram() {
+    await import("../server/server.js");
     await loadWhenReady(win);
+  }
+
+  // ===== الترخيص =====
+  async function licenseStatus() {
+    // أثناء التطوير وقبل إنشاء المفتاح لا يوجد ترخيص (البناء نفسه يتوقف بدونه)
+    if (!app.isPackaged && !LICENSE_PUBLIC_KEY)
+      return { allowed: true, licensed: true };
+    try {
+      license ??= await createLicense({
+        publicKey: LICENSE_PUBLIC_KEY,
+        stores: defaultStores(app.getPath("userData"), app.getPath("home")),
+        machineId: await readMachineId(),
+      });
+      return { ...(await license.check()), contact: LICENSE_CONTACT };
+    } catch (error) {
+      console.error(error);
+      return { allowed: false, error: true, contact: LICENSE_CONTACT };
+    }
+  }
+
+  ipcMain.handle("license-status", licenseStatus);
+
+  ipcMain.handle("license-copy-device", async () => {
+    clipboard.writeText((await licenseStatus()).deviceId ?? "");
+  });
+
+  ipcMain.handle("license-activate", async (_event, key) => {
+    const result = (await license?.activate(key)) ?? { ok: false };
+    if (result.ok) {
+      // نترك رسالة النجاح لحظة ثم نفتح البرنامج، أو نغلق نافذة التفعيل إن كان مفتوحاً
+      setTimeout(() => {
+        if (activationWin) {
+          activationWin.close();
+          win.webContents.send("license-activated");
+        } else {
+          openProgram();
+        }
+      }, 1200);
+    }
+    return result;
+  });
+
+  // التفعيل أثناء التجربة: نافذة صغيرة فوق البرنامج، فلا يضيع مستند مفتوح
+  ipcMain.on("license-open", () => {
+    if (activationWin) return activationWin.focus();
+    activationWin = new BrowserWindow({
+      parent: win,
+      modal: true,
+      width: 620,
+      height: 640,
+      resizable: false,
+      frame: false,
+      backgroundColor: "#f3f5f8",
+      webPreferences: {
+        contextIsolation: true,
+        preload: path.join(__dirname, "preload.cjs"),
+      },
+    });
+    activationWin.on("closed", () => (activationWin = null));
+    activationWin.loadFile(path.join(__dirname, "activation.html"));
   });
 
   // أزرار شريط العنوان (تصغير / تكبير أو استعادة / إغلاق)

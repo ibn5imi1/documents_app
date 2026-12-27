@@ -20,6 +20,7 @@ function initTitleBar() {
     <div class="tb-brand">
       <img src="${logoUrl}" alt="" />
       <span class="tb-title">DOCS FLOW</span>
+      <button type="button" class="tb-trial" hidden></button>
     </div>
     <div class="tb-controls">
       <button type="button" class="tb-btn" data-act="minimize" title="تصغير">${ICONS.minimize}</button>
@@ -46,6 +47,20 @@ function initTitleBar() {
 
   win.onStateChange(({ maximized }) => setMaximized(maximized));
   win.isMaximized().then(setMaximized);
+  initTrialBadge(bar.querySelector(".tb-trial"));
+}
+
+// أثناء التجربة المجانية: زر يعرض الأيام الباقية ويفتح نافذة التفعيل
+async function initTrialBadge(badge) {
+  const license = window.desktopApp.license;
+  if (!license) return;
+  badge.addEventListener("click", () => license.openActivation());
+  license.onActivated(() => (badge.hidden = true));
+
+  const { licensed, daysLeft } = await license.status();
+  if (licensed) return;
+  badge.textContent = `نسخة تجريبية، الأيام الباقية: ${daysLeft} (تفعيل)`;
+  badge.hidden = false;
 }
 
 initTitleBar();
