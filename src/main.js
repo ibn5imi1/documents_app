@@ -41,7 +41,11 @@ import appSettings from "./pages/settings/appSettings.js"; // صفحة الإع�
 import awwaliyat from "./pages/awwaliyat/awwaliyat.js"; // «الأوليات»: ملفات كل قسم
 import { initDeptSidebar } from "./core/deptSidebar.js";
 import { initFiscalYear } from "./core/fiscalYear.js"; // السنة المالية بجانب الجهة المستفيدة // شعار القسم وملفاته في القائمة الجانبية
-import { checkLogin, getOrgProfile } from "./core/appProfile.js";
+import {
+  checkLogin,
+  getDefaultLogin,
+  getOrgProfile,
+} from "./core/appProfile.js";
 import { showNotice } from "./core/confirm.js"; // نافذة «تغيير الجهة المستفيدة»
 import { attachPrintButtons } from "./core/printDesigner.js";
 import "./core/forgotPassword.js"; // «نسيت كلمة المرور؟» في شاشة الدخول
@@ -197,6 +201,19 @@ applyBrand();
 window.addEventListener("profile-changed", applyBrand);
 window.addEventListener("data-refreshed", applyBrand);
 
+/* ================== بيانات الدخول الأولى ================== */
+// تظهر فوق صندوق الدخول ما دام الحساب هو الافتراضي، وتختفي بعد تغيير
+// اسم المستخدم أو كلمة المرور من «الإعدادات»
+async function applyLoginWelcome() {
+  const login = await getDefaultLogin();
+  $("#login-welcome").classList.toggle("hidden", !login);
+  $("#login-welcome-user").textContent = login?.username ?? "";
+  $("#login-welcome-pass").textContent = login?.password ?? "";
+}
+applyLoginWelcome();
+window.addEventListener("account-changed", applyLoginWelcome);
+window.addEventListener("data-refreshed", applyLoginWelcome);
+
 /* ================== تسجيل الدخول والخروج ================== */
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -224,5 +241,6 @@ $("#btn-logout").addEventListener("click", () => {
   $("#password").value = "";
   state.user = null;
   PAGES.forEach((p) => p.reset?.()); // تفريغ أي مستند غير محفوظ
+  applyLoginWelcome();
   showScreen("screen-login");
 });

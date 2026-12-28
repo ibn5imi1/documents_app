@@ -35,6 +35,51 @@
   margin-bottom: 6px;
 }
 
+/* بيانات الدخول الأولى فوق صندوق الدخول */
+.login-welcome {
+  width: 360px;
+  padding: 16px 32px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+}
+
+.login-welcome.hidden {
+  display: none;
+}
+
+.login-welcome-data {
+  margin: 0;
+}
+
+/* كل سطر: الاسم يميناً والقيمة يساراً */
+.login-welcome-data > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.login-welcome-data dt {
+  font-size: 15px;
+  color: #6b7785;
+}
+
+.login-welcome-data dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--primary);
+  user-select: all; /* ضغطة واحدة تحدد الكلمة لنسخها */
+}
+
+.login-welcome-note {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 14px;
+}
+
 /* اسم المبرمج في صندوق الدخول */
 .login-credit {
   margin-top: 6px;

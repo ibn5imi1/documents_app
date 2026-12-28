@@ -86,6 +86,13 @@ export async function checkLogin(username, password) {
   return (await passwordMatches(password)) ? account : null;
 }
 
+// بيانات الدخول الافتراضية ما دامت هي المستخدمة فعلاً، وإلا null
+// (تُعرض فوق صندوق الدخول حتى يغيّر المستخدم اسمه أو كلمة المرور)
+export async function getDefaultLogin() {
+  const { username, password } = DEFAULT_USER;
+  return (await checkLogin(username, password)) ? { username, password } : null;
+}
+
 // تغيير اسم المستخدم و/أو كلمة المرور (يتطلب كلمة المرور الحالية)
 export async function changeAccount({
   currentPassword,
@@ -113,6 +120,7 @@ export async function changeAccount({
   saveRows(USERS_STORE, "all", [
     { username: cleanUser, name: cleanName, salt, hash },
   ]);
+  window.dispatchEvent(new Event("account-changed"));
   return { ok: true, account: { username: cleanUser, name: cleanName } };
 }
 
@@ -120,5 +128,6 @@ export async function changeAccount({
 // بقية البيانات لا تتغير
 export function resetAccountToDefault() {
   saveRows(USERS_STORE, "all", []);
+  window.dispatchEvent(new Event("account-changed"));
   return { username: DEFAULT_USER.username, password: DEFAULT_USER.password };
 }
