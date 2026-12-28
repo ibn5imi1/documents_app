@@ -81,10 +81,12 @@ if (!app.requestSingleInstanceLock()) {
     if (status.allowed) await openProgram();
     else await win.loadFile(path.join(__dirname, "activation.html"));
 
-    // عند الفتح ثم كل ساعة: نسجّل الوقت (حتى لا يفيد إرجاع تاريخ الجهاز للخلف)
+    // عند الفتح ثم كل 5 دقائق: نسجّل الوقت (حتى لا يفيد إرجاع تاريخ الجهاز للخلف)
     // ونقرأ قائمة التراخيص الملغاة إذا كان الجهاز متصلاً بالإنترنت
     checkOnline(true);
-    setInterval(() => checkOnline(false), 60 * MINUTE);
+    setInterval(() => checkOnline(false), 5 * MINUTE);
+    // GitHub قد يعيد القائمة القديمة نحو دقيقة بعد الإلغاء، فنعيد الفحص بعد الفتح بقليل
+    setTimeout(() => checkOnline(false), 1.5 * MINUTE);
     // إذا كان مقفلاً نتحقق كل دقيقتين، حتى يُفتح وحده بعد إعادة التفعيل
     setInterval(() => {
       if (!opened) checkOnline(false);
@@ -149,13 +151,15 @@ if (!app.requestSingleInstanceLock()) {
     if (!app.isPackaged && !LICENSE_PUBLIC_KEY)
       return { allowed: true, licensed: true };
     try {
-      license ??= await createLicense({
-        publicKey: LICENSE_PUBLIC_KEY,
-        stores: defaultStores(app.getPath("userData"), app.getPath("home")),
-        machineId: await readMachineId(),
-        revokeUrls: LICENSE_REVOKE_URLS,
-        fetchText,
-      });
+      if (!license) {
+        license = await createLicense({
+          publicKey: LICENSE_PUBLIC_KEY,
+          stores: defaultStores(app.getPath("userData"), app.getPath("home")),
+          machineId: await readMachineId(),
+          revokeUrls: LICENSE_REVOKE_URLS,
+          fetchText,
+        });
+      }
       return { ...(await license.check()), contact: CONTACT };
     } catch (error) {
       console.error(error);
