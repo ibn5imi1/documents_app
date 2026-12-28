@@ -644,9 +644,9 @@ function buildDesigner(source) {
           <select data-g="page" data-k="paper">${options(Object.keys(PAPERS).map((p) => [p, p]))}</select></label>
         <label class="pd-f">الاتجاه
           <select data-g="page" data-k="orientation">${options([
-            ["portrait", "طولي"],
-            ["landscape", "عرضي"],
-          ])}</select></label>
+    ["portrait", "طولي"],
+    ["landscape", "عرضي"],
+  ])}</select></label>
         <label class="pd-f">الهامش (مم)
           <input data-g="page" data-k="margin" data-t="num" type="number" min="0" max="40" step="1" /></label>
         <label class="pd-f">ارتفاع الرأس (مم)
@@ -655,15 +655,15 @@ function buildDesigner(source) {
           <input data-g="page" data-k="footerH" data-t="num" type="number" min="0" max="100" step="1" /></label>
         <label class="pd-f">التكبير
           <select class="pd-zoom">${options([
-            ["fit", "ملاءمة"],
-            ["page", "صفحة واحدة"],
-            ["0.5", "50%"],
-            ["0.75", "75%"],
-            ["1", "100%"],
-            ["1.25", "125%"],
-            ["1.5", "150%"],
-            ["2", "200%"],
-          ])}</select></label>
+    ["fit", "ملاءمة"],
+    ["page", "صفحة واحدة"],
+    ["0.5", "50%"],
+    ["0.75", "75%"],
+    ["1", "100%"],
+    ["1.25", "125%"],
+    ["1.5", "150%"],
+    ["2", "200%"],
+  ])}</select></label>
         <label class="pd-f">الذهاب إلى
           <select class="pd-goto"></select></label>
       </div>
@@ -675,9 +675,9 @@ function buildDesigner(source) {
           <h4>إضافة عنصر</h4>
           <label class="pd-pf">أضفه في
             <select class="pd-add-zone">${options([
-              ["header", "الرأس"],
-              ["footer", "التذييل"],
-            ])}</select></label>
+    ["header", "الرأس"],
+    ["footer", "التذييل"],
+  ])}</select></label>
           <div class="pd-btns" style="margin-top:8px">
             <button class="btn btn-light pd-add-text" type="button">+ نص</button>
             <button class="btn btn-light pd-add-image" type="button">+ صورة / لوغو</button>
@@ -745,9 +745,9 @@ function buildDesigner(source) {
             <label class="pd-pf pd-ck wide"><input data-g="table" data-k="keepTables" data-t="bool" type="checkbox" /> عدم تقسيم الجدول بين صفحتين (ينتقل كاملاً للصفحة التالية، ولا يُقسم إلا إذا كان أطول من صفحة)</label>
             <label class="pd-pf wide">الجدول العريض
               <select data-g="table" data-k="wide">${options([
-                ["split", "نقل الأعمدة الزائدة إلى ورقة بجانبها (A1، A2 ...)"],
-                ["shrink", "تصغيره ليلائم عرض الصفحة"],
-              ])}</select></label>
+    ["split", "نقل الأعمدة الزائدة إلى ورقة بجانبها (A1، A2 ...)"],
+    ["shrink", "تصغيره ليلائم عرض الصفحة"],
+  ])}</select></label>
             <label class="pd-pf wide">أعمدة تتكرر في كل ورقة (من البداية)
               <input data-g="table" data-k="repeat" data-t="num" type="number" min="0" max="5" step="1" /></label>
           </div>
@@ -863,7 +863,11 @@ function buildDesigner(source) {
     const amount = widths.map(
       (_, c) => isAmountLabel(labels[c]) || (numeric[c] && money[c]),
     );
-    const autoAmount = Math.max(24 * MM, ...widths.filter((_, c) => amount[c]));
+    // + 4 بكسل: العرض المقاس مقرّب، وبدونها ينكسر آخر رقم من المبالغ الكبيرة (999,999,999,999) إلى سطر ثانٍ
+    const autoAmount = Math.max(
+      24 * MM,
+      ...widths.filter((_, c) => amount[c]).map((w) => w + 4),
+    );
     const amountWidth = prefs.amountMm > 0 ? prefs.amountMm * MM : autoAmount;
 
     const weights = [];
@@ -1012,9 +1016,9 @@ function buildDesigner(source) {
 
       const parts = plan
         ? plan.map((cols) => ({
-            node: buildSlice(working, cols),
-            cols: [...cols].sort((a, b) => a - b),
-          }))
+          node: buildSlice(working, cols),
+          cols: [...cols].sort((a, b) => a - b),
+        }))
         : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }];
 
       const group = parts.length > 1 ? groupSeq++ : null;
@@ -1212,7 +1216,7 @@ function buildDesigner(source) {
   // فتنقسم كل الأجزاء عند نفس الصفوف وتُطبع أوراقها متجاورة (A1 بجانبها A2 ...)
   function mergeGroups(parts) {
     const items = [];
-    for (let i = 0; i < parts.length; ) {
+    for (let i = 0; i < parts.length;) {
       const part = parts[i];
       if (part.group == null) {
         items.push(part);
@@ -2052,9 +2056,9 @@ function buildDesigner(source) {
     const pos = `
       <label class="pd-pf">المنطقة
         <select data-k="zone">${options([
-          ["header", "الرأس"],
-          ["footer", "التذييل"],
-        ])}</select></label>
+      ["header", "الرأس"],
+      ["footer", "التذييل"],
+    ])}</select></label>
       <label class="pd-pf">العرض (مم)
         <input data-k="w" data-t="num" type="number" step="0.5" min="3" /></label>
       <label class="pd-pf">المسافة من اليسار (مم)
@@ -2075,10 +2079,10 @@ function buildDesigner(source) {
           <input data-k="color" type="color" /></label>
         <label class="pd-pf">المحاذاة
           <select data-k="align">${options([
-            ["right", "يمين"],
-            ["center", "وسط"],
-            ["left", "يسار"],
-          ])}</select></label>
+        ["right", "يمين"],
+        ["center", "وسط"],
+        ["left", "يسار"],
+      ])}</select></label>
         <label class="pd-pf">الشفافية (0.05–1)
           <input data-k="opacity" data-t="num" type="number" min="0.05" max="1" step="0.05" /></label>
         <label class="pd-pf">الدوران (درجة)
@@ -2100,10 +2104,10 @@ function buildDesigner(source) {
       specific = `
         <label class="pd-pf wide">أي شعار
           <select data-k="source">${options([
-            ["auto", "تلقائي: الكل = شعار الكلية، الجهة = شعارها"],
-            ["org", "شعار الكلية دائماً"],
-            ["dept", "شعار الجهة المستفيدة فقط"],
-          ])}</select></label>
+        ["auto", "تلقائي: الكل = شعار الكلية، الجهة = شعارها"],
+        ["org", "شعار الكلية دائماً"],
+        ["dept", "شعار الجهة المستفيدة فقط"],
+      ])}</select></label>
         <label class="pd-pf">الارتفاع (مم)
           <input data-k="h" data-t="num" type="number" min="3" step="0.5" /></label>
         <label class="pd-pf">الشفافية (0.05–1)
@@ -2121,19 +2125,17 @@ function buildDesigner(source) {
     propsBox.innerHTML = `
       <h4>خصائص ${titles[item.type]}</h4>
       <div class="pd-grid">${specific}${pos}</div>
-      ${
-        item.type === "logo"
-          ? `<p class="pd-hint">${ctx.logos.isAll ? "المختار الآن «الكل»" : `المختار الآن «${esc(ctx.dept)}»`}. شعار الكلية يُغيَّر من «الإعدادات»، وشعار الجهة من صفحة «الأوليات». اسحب الشعار لتحريكه، واسحب المربع الأزرق لتكبيره أو تصغيره.</p>`
-          : ""
+      ${item.type === "logo"
+        ? `<p class="pd-hint">${ctx.logos.isAll ? "المختار الآن «الكل»" : `المختار الآن «${esc(ctx.dept)}»`}. شعار الكلية يُغيَّر من «الإعدادات»، وشعار الجهة من صفحة «الأوليات». اسحب الشعار لتحريكه، واسحب المربع الأزرق لتكبيره أو تصغيره.</p>`
+        : ""
       }
-      ${
-        item.type === "text"
-          ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {المؤسسة} {الجهة المستفيدة} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(
-              ctx.fields ?? {},
-            )
-              .map((k) => ` {${k}}`)
-              .join("")} فتُستبدل بالقيم الحالية.</p>`
-          : ""
+      ${item.type === "text"
+        ? `<p class="pd-hint">يمكنك كتابة: {العنوان} {المؤسسة} {الجهة المستفيدة} {التاريخ} {الملاحظة} {الصفحة} {عدد الصفحات}${Object.keys(
+          ctx.fields ?? {},
+        )
+          .map((k) => ` {${k}}`)
+          .join("")} فتُستبدل بالقيم الحالية.</p>`
+        : ""
       }
       <div class="pd-actions">
         <button class="btn btn-light pd-center-h" type="button">توسيط أفقي</button>
@@ -2822,7 +2824,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
       else frame.addEventListener("load", resolve, { once: true });
     });
     await Promise.all(
-      [...doc.images].map((img) => img.decode?.().catch(() => {})),
+      [...doc.images].map((img) => img.decode?.().catch(() => { })),
     );
 
     frame.contentWindow.focus();

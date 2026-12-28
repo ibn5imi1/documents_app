@@ -52,20 +52,24 @@
   font-size: 16px;
 }
 
-/* جدول الحركات */
+/* جدول الحركات (المدين والدائن يتسعان إلى 999,999,999,999 حتى بخط الرصيد النهائي الكبير) */
 .ledger-table th.c-debit,
 .ledger-table th.c-credit {
-  width: 150px;
+  width: 200px;
 }
+
 .ledger-table th.c-docno {
   width: 110px;
 }
+
 .ledger-table th.c-date {
   width: 115px;
 }
+
 .ledger-table th.c-type {
   width: 120px;
 }
+
 .ledger-table th.c-details {
   width: auto;
 }
@@ -106,9 +110,11 @@
 .ledger-table tfoot .row-movement td {
   background: #eaf3ff;
 }
+
 .ledger-table tfoot .row-movement .balance-value {
   color: #0b5ed7;
 }
+
 .ledger-table tfoot .row-movement .balance-label {
   color: #0b4aa8;
 }
@@ -117,9 +123,11 @@
 .ledger-table tfoot .row-opening td {
   background: #fff4e0;
 }
+
 .ledger-table tfoot .row-opening .balance-value {
   color: #b45f06;
 }
+
 .ledger-table tfoot .row-opening .balance-label {
   color: #8a4a05;
 }
@@ -129,10 +137,12 @@
   background: #dff3e6;
   border-top: 2px solid #146c43;
 }
+
 .ledger-table tfoot .row-final .balance-value {
   color: #146c43;
   font-size: 19px;
 }
+
 .ledger-table tfoot .row-final .balance-label {
   color: #0f5132;
   font-size: 16px;
@@ -146,7 +156,7 @@
   margin-bottom: 14px;
 }
 
-.ledger-block + .ledger-block {
+.ledger-block+.ledger-block {
   margin-top: 36px;
   padding-top: 24px;
   border-top: 3px dashed var(--border);
@@ -169,6 +179,7 @@
 .ledger-table td.balance-label {
   text-align: right;
 }
+
 /* طباعة سجل الأستاذ: أعمدة بعرضها الطبيعي (بدل العروض العامة للجداول) */
 .pd-table[data-print="ledger"] :is(th, td) {
   width: auto;

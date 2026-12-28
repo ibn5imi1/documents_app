@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("desktopApp", {
   license: {
     status: () => ipcRenderer.invoke("license-status"),
     activate: (key) => ipcRenderer.invoke("license-activate", key),
+    refresh: () => ipcRenderer.invoke("license-refresh"),
     copyDeviceId: () => ipcRenderer.invoke("license-copy-device"),
     openActivation: () => ipcRenderer.send("license-open"),
     onActivated: (cb) => ipcRenderer.on("license-activated", () => cb()),

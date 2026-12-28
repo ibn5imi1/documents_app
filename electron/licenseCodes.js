@@ -59,19 +59,40 @@ export function makeDeviceId(machineId) {
     return group(body + encode(sha256(body))[0], 4);
 }
 
+const importPublicKey = (publicKey) =>
+    createPublicKey({
+        key: Buffer.from(publicKey, "base64"),
+        format: "der",
+        type: "spki",
+    });
+
 // هل المفتاح صادر من صاحب البرنامج لهذا الجهاز بالذات؟
 export function verifyKey(key, deviceId, publicKey) {
     const signature = decode(clean(key));
     if (!publicKey || signature.length !== KEY_BYTES) return false;
     try {
-        const pub = createPublicKey({
-            key: Buffer.from(publicKey, "base64"),
-            format: "der",
-            type: "spki",
-        });
         const message = Buffer.from(`docs-flow-lifetime:${clean(deviceId)}`);
-        return verify(null, message, pub, signature);
+        return verify(null, message, importPublicKey(publicKey), signature);
     } catch {
         return false;
+    }
+}
+
+// قائمة التراخيص الملغاة: { issued: وقت الإصدار، revoked: [أرقام الأجهزة] }
+// القائمة موقّعة مثل المفاتيح، فلا يستطيع أحد غير صاحب البرنامج إلغاء ترخيص
+export function readRevokedList(text, publicKey) {
+    const found = String(text ?? "").match(/([\w-]{20,})\.([\w-]{86})(?![\w-])/);
+    if (!publicKey || !found) return null;
+    try {
+        const message = Buffer.from(`docs-flow-revoked:${found[1]}`);
+        const signature = Buffer.from(found[2], "base64url");
+        if (!verify(null, message, importPublicKey(publicKey), signature))
+            return null;
+        const list = JSON.parse(Buffer.from(found[1], "base64url").toString());
+        return Number.isFinite(list.issued) && Array.isArray(list.revoked)
+            ? list
+            : null;
+    } catch {
+        return null;
     }
 }

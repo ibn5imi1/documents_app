@@ -78,7 +78,7 @@ el.innerHTML = `
           <col style="width: 50px" />
           <col style="width: 100px" />
           <col style="width: 440px" />
-          <col span="6" style="width: 130px" />
+          <col span="6" style="width: 175px" />
         </colgroup>
         <thead>
           <tr>

@@ -59,7 +59,7 @@ async function initTrialBadge(badge) {
 
   const { licensed, daysLeft } = await license.status();
   if (licensed) return;
-  badge.textContent = `نسخة تجريبية، الأيام الباقية: ${daysLeft} (تفعيل)`;
+  badge.textContent = `تفعيل البرنامج، الأيام الباقية: ${daysLeft}`;
   badge.hidden = false;
 }
 

@@ -8,7 +8,11 @@
 
 DOCS FLOW is an Arabic, right-to-left accounting application for organizing vouchers, ledgers and financial statements. It covers the full yearly cycle: opening entry, daily vouchers, registers, trial balances, closing entries and financial statements.
 
+<<<<<<< HEAD
 It runs as a desktop application (Electron) or in a browser. It works offline, and all data stays on the user's own device.
+=======
+It runs as a desktop application (Electron) or in a browser. It works offline, and all accounting data stays on the user's own device.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 
 ### Contents
 
@@ -73,7 +77,15 @@ The desktop application is free to try for **14 days**. After that it needs an a
 2. Send it to the developer using the contact shown on the same screen.
 3. Paste the key you receive into **مفتاح التفعيل** and press **تفعيل**.
 
+<<<<<<< HEAD
 Each key works on one device only. Activation does not need the internet. If the device is replaced or Windows is reinstalled, the device number may change and a new key is needed.
+=======
+Each key works on one device only. Activation does not need the internet.
+
+The developer can cancel a license, for example after a refund. When the device is online, the application reads the list of cancelled licenses at startup and every few minutes while it is open. If its license is on the list, it locks and stays locked, even offline, until the developer restores it and the device connects again. Data is kept.
+
+If the device is replaced or Windows is reinstalled, the device number may change and a new key is needed.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 
 <a id="en-guide"></a>
 
@@ -205,7 +217,11 @@ In the first two cases, `db.json` holds the records, `db.backup.json` holds the 
 - **Encryption:** backups use AES-256-GCM. Set your own backup password if the file contains sensitive data or will leave your device. A lost backup password cannot be recovered.
 - **Forgotten login password:** use **نسيت كلمة المرور؟** on the login screen. It saves a backup first, then resets the login to `admin` / `admin` without touching your data.
 - **Network:** the local server listens on `127.0.0.1` only, so other devices on the network cannot reach it.
+<<<<<<< HEAD
 - **License:** activation is checked on the device itself. Your records are not sent anywhere.
+=======
+- **License:** activation is checked on the device itself. When online, the desktop application downloads a signed list of cancelled licenses from GitHub. Neither your records nor your device number is sent.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 - **Login:** the password is stored as a salted hash. The login protects the interface; `db.json` itself is not encrypted, so protect the computer with its own user account.
 
 <a id="en-dev"></a>
@@ -228,7 +244,11 @@ Then run it as a desktop application:
 npm run app
 ```
 
+<<<<<<< HEAD
 `npm run app` and `npm run build` need the file `electron/licenseConfig.js`, which holds the public license key and the contact text. The developer generates it. `npm run build` stops with a message if the file is missing or invalid.
+=======
+`npm run app` and `npm run build` need the file `electron/licenseConfig.js`, which holds the public license key and the address of the list of cancelled licenses. The developer generates it. `npm run build` stops with a message if the file is missing or invalid. The contact details shown on the activation screen are in `electron/contact.js`.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 
 | Command | Purpose |
 | --- | --- |
@@ -291,6 +311,10 @@ The server accepts requests from the same device only.
 ### Known limits
 
 - An activation key belongs to one device and cannot be moved to another.
+<<<<<<< HEAD
+=======
+- A cancelled license locks the application only after the device connects to the internet.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 - There is one login account. There are no separate users or permissions.
 - Currencies are recorded on vouchers but not converted. Registers, trial balances and statements add amounts as entered, so use one currency per beneficiary and year if you need accurate totals.
 - The interface is in Arabic only.
@@ -316,7 +340,11 @@ To report a problem or suggest a feature, open an [issue](https://github.com/ibn
 
 برنامج تنظيم المستندات (DOCS FLOW) تطبيق محاسبي عربي لتنظيم المستندات والسجلات والقوائم المالية. يغطي السنة المالية كاملة: القيد الافتتاحي، المستندات اليومية، السجلات، موازين المراجعة، قيود الغلق، ثم القوائم المالية.
 
+<<<<<<< HEAD
 يعمل كبرنامج سطح مكتب (Electron) أو في المتصفح. لا يحتاج إلى إنترنت، وتبقى كل البيانات على جهاز المستخدم.
+=======
+يعمل كبرنامج سطح مكتب (Electron) أو في المتصفح. لا يحتاج إلى إنترنت، وتبقى كل البيانات المحاسبية على جهاز المستخدم.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 
 ### المحتويات
 
@@ -381,7 +409,15 @@ To report a problem or suggest a feature, open an [issue](https://github.com/ibn
 2. أرسله إلى المطوّر عن طريق وسيلة التواصل الظاهرة في الشاشة نفسها.
 3. الصق المفتاح الذي يصلك في خانة **مفتاح التفعيل** واضغط **تفعيل**.
 
+<<<<<<< HEAD
 كل مفتاح يعمل على جهاز واحد فقط، والتفعيل لا يحتاج إلى إنترنت. إذا استُبدل الجهاز أو أُعيد تثبيت ويندوز فقد يتغير رقم الجهاز، ويلزم عندها مفتاح جديد.
+=======
+كل مفتاح يعمل على جهاز واحد فقط، والتفعيل لا يحتاج إلى إنترنت.
+
+يستطيع المطوّر إلغاء الترخيص، مثلاً بعد إرجاع المبلغ. عندما يكون الجهاز متصلاً بالإنترنت يقرأ البرنامج قائمة التراخيص الملغاة عند فتحه ثم كل بضع دقائق. إذا كان ترخيصه فيها يُقفل ويبقى مقفلاً حتى بدون إنترنت، إلى أن يعيد المطوّر تفعيله ويتصل الجهاز من جديد. وتبقى البيانات محفوظة.
+
+إذا استُبدل الجهاز أو أُعيد تثبيت ويندوز فقد يتغير رقم الجهاز، ويلزم عندها مفتاح جديد.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 
 <a id="ar-guide"></a>
 
@@ -511,7 +547,11 @@ To report a problem or suggest a feature, open an [issue](https://github.com/ibn
 - **التشفير:** النسخ مشفّرة بطريقة AES-256-GCM. ضع كلمة سر خاصة بالنسخة إذا كانت فيها بيانات حساسة أو ستخرج من جهازك. ولا يمكن استرجاع كلمة سر النسخة إذا ضاعت.
 - **نسيان كلمة مرور الدخول:** اضغط **نسيت كلمة المرور؟** في شاشة الدخول. يحفظ البرنامج نسخة احتياطية أولاً، ثم يعيد الدخول إلى `admin` / `admin` دون تغيير بياناتك.
 - **الشبكة:** الخادم المحلي يعمل على `127.0.0.1` فقط، فلا تصل إليه الأجهزة الأخرى في الشبكة.
+<<<<<<< HEAD
 - **الترخيص:** يتم التحقق من التفعيل على الجهاز نفسه، ولا تُرسل سجلاتك إلى أي مكان.
+=======
+- **الترخيص:** يتم التحقق من التفعيل على الجهاز نفسه. وعند توفر الإنترنت ينزّل برنامج سطح المكتب من GitHub قائمة موقّعة بالتراخيص الملغاة، ولا يرسل سجلاتك ولا رقم جهازك.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 - **الدخول:** تُحفظ كلمة المرور كبصمة (hash) مع قيمة عشوائية (salt). الدخول يحمي الواجهة فقط، أما الملف `db.json` نفسه فغير مشفّر، لذلك احمِ الجهاز بحساب ويندوز خاص بك.
 
 <a id="ar-dev"></a>
@@ -542,7 +582,11 @@ npm run app
 
 </div>
 
+<<<<<<< HEAD
 يحتاج الأمران `npm run app` و`npm run build` إلى الملف `electron/licenseConfig.js`، وفيه المفتاح العام للترخيص وطريقة التواصل. المطوّر هو من يولّد هذا الملف. ويتوقف `npm run build` برسالة إذا كان الملف ناقصاً أو غير صالح.
+=======
+يحتاج الأمران `npm run app` و`npm run build` إلى الملف `electron/licenseConfig.js`، وفيه المفتاح العام للترخيص ورابط قائمة التراخيص الملغاة. المطوّر هو من يولّد هذا الملف. ويتوقف `npm run build` برسالة إذا كان الملف ناقصاً أو غير صالح. أما بيانات التواصل الظاهرة في شاشة التفعيل ففي الملف `electron/contact.js`.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 
 | الأمر | الوظيفة |
 | --- | --- |
@@ -599,6 +643,10 @@ npm run app
 
 ### حدود معروفة
 
+<<<<<<< HEAD
+=======
+- الترخيص الملغى لا يُقفل البرنامج إلا بعد اتصال الجهاز بالإنترنت.
+>>>>>>> 5e5645ec7ced898f7158d907e829ae71b160ead5
 - مفتاح التفعيل خاص بجهاز واحد ولا يُنقل إلى جهاز آخر.
 - يوجد حساب دخول واحد، ولا يوجد تعدد مستخدمين أو صلاحيات.
 - تُسجَّل العملة على المستند دون تحويل. السجلات والموازين والقوائم تجمع المبالغ كما أُدخلت، لذلك استعمل عملة واحدة لكل جهة وسنة إذا أردت مجاميع دقيقة.
