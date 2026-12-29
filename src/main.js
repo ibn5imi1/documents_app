@@ -1,5 +1,6 @@
 import "./style.css";
 import "./core/titleBar.js"; // شريط عنوان البرنامج بشكل كروم (نسخة سطح المكتب فقط)
+import "./core/lockedSelect.js"; // تحديد ونسخ محتوى الحقول المقفلة بـ Ctrl+A
 import { state, DEPARTMENTS } from "./core/state.js";
 import { $ } from "./core/utils.js";
 import { setNavigator } from "./core/nav.js";

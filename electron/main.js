@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { createLicense, defaultStores, readMachineId } from "./license.js";
 import * as licenseConfig from "./licenseConfig.js";
 import { CONTACT } from "./contact.js";
+import { enableContextMenu } from "./contextMenu.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +32,8 @@ if (!app.requestSingleInstanceLock()) {
   let win = null;
   let activationWin = null; // نافذة التفعيل أثناء التجربة
   let license = null;
+
+  enableContextMenu(); // قص / نسخ / لصق بالزر الأيمن
 
   app.on("second-instance", () => {
     if (win) {

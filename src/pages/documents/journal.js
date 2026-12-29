@@ -271,16 +271,52 @@ const ACTIVITY_SHARES = [
   { account: "2625", percent: 5 },
 ];
 
-// قفل الجدول بالكامل أثناء الغلق التلقائي (لا إضافة ولا حذف ولا تعديل)
+// قفل الجدول أثناء الغلق/الاحتساب التلقائي (لا إضافة ولا حذف ولا تعديل)،
+// ما عدا المبلغ الذي به فاصلة عشرية (مثل 1,234.5): يبقى مفتوحاً للتعديل.
+// الحقول المقفلة تبقى قابلة للتحديد والنسخ بالماوس
+let tableLocked = false;
+
 function setTableLocked(locked) {
+  tableLocked = locked;
   const wrap = $(".lines-wrap", el);
-  wrap.style.pointerEvents = locked ? "none" : "";
   wrap.style.opacity = locked ? "0.9" : "";
   wrap
     .querySelectorAll("input, select, button")
     .forEach((node) => (node.disabled = locked));
   $(".btn-add-line", el).disabled = locked;
-  if (!locked) tbody.querySelectorAll("tr").forEach(syncLock); // يعود قفل المدين/الدائن المعتاد
+  tbody.querySelectorAll("tr").forEach((tr) => {
+    // جهة السطر تُحفظ عند القفل، فلا تضيع إذا مُسح المبلغ أثناء التعديل
+    if (locked) tr.dataset.side = $(".in-debit", tr).value ? "debit" : "credit";
+    syncLock(tr); // عند الفتح يعود قفل المدين/الدائن المعتاد
+  });
+}
+
+const sideInput = (tr) => $(`.in-${tr.dataset.side}`, tr);
+
+// سطر في جدول مقفل: يُفتح مبلغه إذا كانت به فاصلة عشرية، ويبقى مفتوحاً بعد تعديله إلى عدد صحيح
+function openFraction(tr) {
+  const input = sideInput(tr);
+  if (toMilli(input.value) % 1000 === 0) return;
+  input.disabled = false;
+  input.title = "مبلغ به فاصلة عشرية: يمكن تعديله";
+}
+
+// بعد تعديل مبلغ في الجدول المقفل: يتغيّر المبلغ المقابل ليبقى القيد متوازناً.
+// المقابل هو السطر الوحيد في الجهة الأخرى، أو السطر الوحيد المفتوح للتعديل فيها
+function balanceLocked(edited) {
+  const rows = [...tbody.querySelectorAll("tr")];
+  const others = rows.filter((tr) => tr.dataset.side !== edited.dataset.side);
+  const open = others.filter((tr) => !sideInput(tr).disabled);
+  const target = others.length === 1 ? others[0] : open[0];
+  if (!target || (others.length > 1 && open.length !== 1)) return;
+
+  const sum = (list) =>
+    list.reduce((total, tr) => total + toMilli(sideInput(tr).value), 0);
+  const amount =
+    sum(rows.filter((tr) => !others.includes(tr))) -
+    sum(others.filter((tr) => tr !== target));
+  sideInput(target).value = amount > 0 ? fmtMilli(amount) : "";
+  openFraction(target);
 }
 
 // الخيار يظهر مع «قيد غلق المصروفات» و«قيد غلق إيرادات» (غلق تلقائي)،
@@ -768,6 +804,7 @@ function addLine() {
 
 // لا يمكن إدخال مدين ودائن في نفس السطر: عند الكتابة في أحدهما يُقفل الآخر
 function syncLock(tr) {
+  if (tableLocked) return openFraction(tr); // غلق/احتساب تلقائي
   const debit = $(".in-debit", tr);
   const credit = $(".in-credit", tr);
   const hasDebit = debit.value.trim() !== "";
@@ -825,6 +862,7 @@ tbody.addEventListener("input", (e) => {
   if (target.classList.contains("amount")) {
     target.value = toLatin(target.value).replace(/[^\d.,]/g, "");
     syncLock(tr);
+    if (tableLocked) balanceLocked(tr);
   }
   if (target.classList.contains("in-acc")) {
     target.value = toLatin(target.value).replace(/\s/g, "");
