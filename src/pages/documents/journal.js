@@ -16,7 +16,12 @@ import {
 import { printVoucher } from "../../core/voucherPrint.js";
 import { fillCurrencySelect, fillTypeSelect } from "../../core/lists.js";
 import { signersHTML, createSigners } from "../../core/signers.js";
-import { loadRows, saveRows, loadVisible } from "../../core/storage.js";
+import {
+  loadRows,
+  saveRows,
+  loadVisible,
+  visibleScopes,
+} from "../../core/storage.js";
 import { $, toLatin, compareNumbers } from "../../core/utils.js";
 import { formatDate } from "../../core/dates.js";
 import { createDateField } from "../../core/datePicker.js";
@@ -29,6 +34,8 @@ import {
   closingStartedText,
   dateYearError,
   defaultDate,
+  isYearClosed,
+  yearOf,
 } from "../../core/fiscalYear.js";
 import { showToast } from "../../core/toast.js";
 import { amountToWords } from "../../core/amountWords.js";
@@ -81,6 +88,9 @@ el.innerHTML = `
 
     <label class="check span-4 auto-close hidden">
       <input class="f-auto-close" type="checkbox" /> <span class="auto-close-label">غلق تلقائي</span>
+    </label>
+    <label class="check span-4 skip-opening hidden">
+      <input class="f-skip-opening" type="checkbox" /> <span>تجاوز الافتتاحي</span>
     </label>
 
     <!-- قيد إثبات الإيرادات: يُملأ من وصولات القبض في الفترة المحددة -->
@@ -167,6 +177,7 @@ $(".host-bond-date", el).appendChild(bondDate.el);
 // قائمتا النوع والعملة: تُؤخذان من «إضافات»
 const typeSelect = $(".f-type", el);
 const autoClose = $(".f-auto-close", el);
+const skipOpening = $(".f-skip-opening", el);
 const currencySelect = $(".f-currency", el);
 currencySelect.addEventListener("change", () => updateTotals());
 const signers = createSigners(el);
@@ -233,7 +244,14 @@ const numberInput = $(".f-number", el);
 function applyOpeningRule() {
   const isOpening = parseInt(numberInput.value, 10) === 1;
 
-  if (isOpening) typeSelect.value = OPENING_TYPE;
+  if (isOpening && typeSelect.value !== OPENING_TYPE) {
+    // كان الجدول مملوءاً بغلق/احتساب تلقائي لنوع آخر: يُلغى الخيار ويُفتح الجدول
+    if (autoClose.checked) {
+      autoClose.checked = false;
+      setTableLocked(false);
+    }
+    typeSelect.value = OPENING_TYPE;
+  }
 
   typeSelect.disabled = isOpening; // النوع مقفل ما دام الرقم 1
   syncAutoClose();
@@ -241,6 +259,66 @@ function applyOpeningRule() {
   $(".opening-badge", el).classList.toggle("hidden", !isOpening);
   $(".opening-note", el).classList.toggle("hidden", !isOpening);
 }
+
+/* ================== تجاوز القيد الافتتاحي ================== */
+// السنة بلا قيد افتتاحي: عند التجاوز يبدأ الترقيم من 2 (قيد يومية عامة).
+// التجاوز يُحفظ مع المستند (skippedOpening) فلا يُقترح الرقم 1 بعده في السنة نفسها،
+// وإلغاء التجاوز يرجع إلى الرقم 1 (قيد افتتاحي) في أي وقت
+const yearDocs = () => loadVisible(STORE_KEY, state.dept);
+const hasOpeningNumber = () =>
+  yearDocs().some((doc) => parseInt(doc.number, 10) === 1);
+const wasSkipped = () =>
+  !hasOpeningNumber() && yearDocs().some((doc) => doc.skippedOpening);
+
+// الرقم المقترح: أصغر رقم غير مستعمل، ومع التجاوز يبدأ من 2
+function suggestedNumber() {
+  if (!skipOpening.checked) return numbering.next(state.dept);
+  const used = new Set(yearDocs().map((doc) => parseInt(doc.number, 10)));
+  let n = 2;
+  while (used.has(n)) n++;
+  return n;
+}
+
+// الخيار يظهر للمستند الجديد فقط، ما دام المستند رقم 1 غير موجود في السنة
+function syncSkipOpening() {
+  const show = editingId === null && !hasOpeningNumber();
+  $(".skip-opening", el).classList.toggle("hidden", !show);
+  if (!show) skipOpening.checked = false;
+}
+
+// الرقم لم يعد 1: نوع المستند يتغير من «قيد افتتاحي» إلى «قيد يومية عامة»
+function leaveOpening() {
+  if (typeSelect.value !== OPENING_TYPE) return;
+  // أرصدة الافتتاح التلقائي وبيانها لا تخص القيد العام: تُحذف (وما كُتب باليد يبقى)
+  if (autoClose.checked) {
+    autoClose.checked = false;
+    setTableLocked(false);
+    tbody.replaceChildren();
+    addLine();
+    addLine();
+    updateTotals();
+    const statement = $(".f-statement", el);
+    if (statement.value === openingStatement()) statement.value = "";
+  }
+  typeSelect.value = ENTRY_TYPES[0];
+}
+
+// يُستدعى بعد تغيير الرقم (بيد المستخدم أو بخيار التجاوز)
+function numberChanged() {
+  const isOpening = parseInt(numberInput.value, 10) === 1;
+  if (isOpening) skipOpening.checked = false;
+  // النوع مقفل = كان الرقم 1
+  else if (numberInput.value && typeSelect.disabled) leaveOpening();
+  applyOpeningRule();
+  syncTypeOptions();
+  syncAutoClose();
+}
+
+skipOpening.addEventListener("change", () => {
+  numberTouched = false;
+  numberInput.value = suggestedNumber();
+  numberChanged();
+});
 
 /* ================== الغلق التلقائي (قيد غلق المصروفات) ================== */
 // أنواع قيود الغلق التي تدعم الغلق التلقائي: الحسابات التي تُجلب (بأول رقم) واسم ما يُغلق
@@ -258,6 +336,8 @@ const CLOSE_RULES = {
 };
 const PAYMENT_STORE = "payment-vouchers"; // مستندات الصرف (نفس مفتاح payment.js)
 const EXPENSE_COUNTER_ACCOUNT = "2691"; // الحساب المقابل (مدين)
+// الافتتاح التلقائي: الحسابات التي تبدأ بـ 1 أو 2 فقط (المستوى الأحادي: الأصول والالتزامات)
+const OPENING_PREFIX = /^[12]/;
 const SKIPPED_TYPES = [OPENING_TYPE, ...CLOSING_TYPES];
 // القيد الختامي / إثبات ضريبة الدخل: 15% من رصيد 2691 (مدين 2691، دائن 2585)
 const TAX_ACCOUNT = "2585";
@@ -320,15 +400,18 @@ function balanceLocked(edited) {
 }
 
 // الخيار يظهر مع «قيد غلق المصروفات» و«قيد غلق إيرادات» (غلق تلقائي)،
-// ومع «قيد ختامي / إثبات ضريبة الدخل» (احتساب تلقائي)
+// ومع «قيد ختامي / إثبات ضريبة الدخل» (احتساب تلقائي)، ومع «قيد افتتاحي» (افتتاح تلقائي)
 function syncAutoClose() {
   const isTax = typeSelect.value === TAX_TYPE;
   const isCalc = isTax || typeSelect.value === ACTIVITY_CLOSE_TYPE;
-  const show = isCalc || Boolean(CLOSE_RULES[typeSelect.value]);
+  const isOpening = typeSelect.value === OPENING_TYPE;
+  const show = isCalc || isOpening || Boolean(CLOSE_RULES[typeSelect.value]);
   $(".auto-close", el).classList.toggle("hidden", !show);
-  $(".auto-close-label", el).textContent = isCalc
-    ? "احتساب تلقائي"
-    : "غلق تلقائي";
+  $(".auto-close-label", el).textContent = isOpening
+    ? "افتتاح تلقائي"
+    : isCalc
+      ? "احتساب تلقائي"
+      : "غلق تلقائي";
   if (!show && autoClose.checked) {
     autoClose.checked = false;
     setTableLocked(false);
@@ -553,8 +636,86 @@ function applyAutoActivity() {
   );
 }
 
+/* ================== الافتتاح التلقائي (القيد الافتتاحي) ================== */
+// الرصيد النهائي لكل حساب يبدأ بـ 1 أو 2 في سنة محددة، كما في سجل الأستاذ العام:
+// الرصيد الافتتاحي + كل حركات مستندات الصرف والقيد مع قيود الغلق (عدا البطالة).
+// يرجع [رقم الحساب, الرصيد بالألف] مرتبة بحسب الدليل: موجب = مدين، سالب = دائن
+function finalBalances(year) {
+  const sums = new Map();
+  for (const store of [PAYMENT_STORE, STORE_KEY]) {
+    for (const scope of visibleScopes(state.dept)) {
+      for (const doc of loadRows(store, scope)) {
+        if (doc.cancelled || yearOf(doc.date) !== year) continue;
+        for (const line of doc.lines ?? []) {
+          const number = String(line.accountNumber ?? "").trim();
+          if (!OPENING_PREFIX.test(number)) continue;
+          sums.set(
+            number,
+            (sums.get(number) ?? 0) +
+              Math.round((Number(line.debit) || 0) * 1000) -
+              Math.round((Number(line.credit) || 0) * 1000),
+          );
+        }
+      }
+    }
+  }
+  return [...sums.entries()]
+    .filter(([, net]) => net !== 0)
+    .sort((a, b) => compareNumbers(a[0], b[0]));
+}
+
+const previousYear = () => String(Number(state.year) - 1);
+const openingStatement = () =>
+  `الأرصدة الافتتاحية لسنة ${state.year} (الأرصدة النهائية لسنة ${previousYear()})`;
+
+function applyAutoOpening() {
+  const year = previousYear(); // السنة السابقة للسنة المختارة
+  const rows = finalBalances(year);
+  if (!rows.length) {
+    autoClose.checked = false;
+    return showToast(`لا توجد أرصدة في السنة السابقة ${year}`, "warn");
+  }
+
+  // الرصيد المدين في المدين، والدائن في الدائن
+  tbody.replaceChildren();
+  let total = 0;
+  for (const [number, net] of rows) {
+    total += net;
+    setLine(addLine(), number, Math.max(net, 0), Math.max(-net, 0));
+  }
+  updateTotals();
+  setTableLocked(true);
+
+  const statement = $(".f-statement", el);
+  if (!statement.value.trim()) {
+    statement.value = openingStatement();
+  }
+
+  // السنة السابقة غير مغلقة: أرصدة المصروفات والإيرادات لم تنتقل بعد إلى حسابات 2
+  if (!isYearClosed(year)) {
+    return showToast(
+      `السنة السابقة ${year} غير مغلقة` +
+        (total ? ` (الفرق ${fmtMilli(Math.abs(total))})` : "") +
+        `: أكمل قيود غلقها أولاً ثم أعد الافتتاح التلقائي`,
+      "warn",
+    );
+  }
+  const missing = rows.map(([n]) => n).filter((n) => !accountMap.has(n));
+  if (missing.length) {
+    return showToast(
+      `الحساب ${missing.join(" و")} غير موجود في الدليل المحاسبي: أضفه قبل الحفظ`,
+      "warn",
+    );
+  }
+  showToast(
+    `تم جلب الأرصدة النهائية لسنة ${year}: ${rows.length} حساب`,
+    "success",
+  );
+}
+
 autoClose.addEventListener("change", () => {
   if (autoClose.checked) {
+    if (typeSelect.value === OPENING_TYPE) return applyAutoOpening();
     if (typeSelect.value === TAX_TYPE) return applyAutoTax();
     if (typeSelect.value === ACTIVITY_CLOSE_TYPE) return applyAutoActivity();
     return applyAutoClose();
@@ -743,7 +904,7 @@ numberInput.addEventListener("input", () => {
 });
 
 // بعد الانتهاء من كتابة الرقم نطبّق قاعدة القيد الافتتاحي
-numberInput.addEventListener("change", applyOpeningRule);
+numberInput.addEventListener("change", numberChanged);
 
 /* ================== الدليل المحاسبي ومراكز التكلفة ================== */
 function refreshAccounts() {
@@ -862,7 +1023,8 @@ tbody.addEventListener("input", (e) => {
   if (target.classList.contains("amount")) {
     target.value = toLatin(target.value).replace(/[^\d.,]/g, "");
     syncLock(tr);
-    if (tableLocked) balanceLocked(tr);
+    // القيد الافتتاحي: كل مبلغ رصيد حساب مستقل، فلا يُعدَّل حساب آخر تلقائياً
+    if (tableLocked && typeSelect.value !== OPENING_TYPE) balanceLocked(tr);
   }
   if (target.classList.contains("in-acc")) {
     target.value = toLatin(target.value).replace(/\s/g, "");
@@ -924,7 +1086,9 @@ function resetForm() {
   for (const cls of [".f-bond-number", ".f-journal", ".f-statement"]) {
     $(cls, el).value = "";
   }
-  numberInput.value = numbering.next(state.dept); // الرقم المقترح، ويمكن تعديله
+  skipOpening.checked = wasSkipped(); // تجاوز سابق في السنة نفسها يبقى
+  syncSkipOpening();
+  numberInput.value = suggestedNumber(); // الرقم المقترح، ويمكن تعديله
   fillTypeSelect(typeSelect, ENTRY_TYPES[0]);
   docDate.setValue(defaultDate()); // ضمن السنة المالية المختارة
   bondDate.setValue("");
@@ -954,6 +1118,7 @@ function loadForEdit(doc) {
   editingScope = doc.scope;
   formDept = state.dept;
   setEditMode(doc);
+  syncSkipOpening();
 
   fillTypeSelect(typeSelect, doc.type ?? ENTRY_TYPES[0]);
   numberInput.value = doc.number;
@@ -1166,7 +1331,12 @@ function save(andPrint = false) {
   }
 
   // مستند جديد
-  docs.push({ id: Date.now(), ...data, createdAt: new Date().toISOString() });
+  docs.push({
+    id: Date.now(),
+    ...data,
+    ...(skipOpening.checked ? { skippedOpening: true } : {}),
+    createdAt: new Date().toISOString(),
+  });
   saveRows(STORE_KEY, scope, docs);
   if (andPrint) printVoucher("journal", data);
   numbering.markSaved(scope, number); // يكمل الاقتراح بعد هذا الرقم (ويتخطى الأرقام المحفوظة)
@@ -1198,12 +1368,13 @@ function render() {
   if (formDept !== null && formDept !== state.dept) resetForm();
   formDept = state.dept;
 
+  syncSkipOpening();
   // نحدّث الرقم المقترح فقط إذا لم يكتب المستخدم رقماً بيده
   if (editingId === null && !numberTouched) {
-    const next = String(numbering.next(state.dept));
+    const next = String(suggestedNumber());
     if (numberInput.value !== next) {
       numberInput.value = next;
-      applyOpeningRule();
+      numberChanged();
     }
   }
 
